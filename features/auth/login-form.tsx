@@ -48,30 +48,32 @@ export function LoginForm() {
       toast.error("Terjadi kesalahan. Coba lagi.");
     }
   };
-  const onClickCreateDemoAccount = async () => {
-    try {
-      const { error } = await signUp.email({
-        name: "Admin BengkelPro", // required
-        email: "admin@bengkel.com", // required
-        password: "admin123", // required
-      });
-      await signUp.email({
-        name: "Kasir Utama",
-        email: "kasir@bengkel.com",
-        password: "kasir123", // required
-      });
+  // const onClickCreateDemoAccount = async () => {
+  //   try {
+  //     const { error } = await signUp.email({
+  //       name: "Admin BengkelPro", // required
+  //       email: "admin@bengkel.com", // required
+  //       password: "admin123", // required
+  //       role: "admin",
+  //     });
+  //     await signUp.email({
+  //       name: "Kasir Utama",
+  //       email: "kasir@bengkel.com",
+  //       password: "kasir123", // required
+  //       role: "cashier",
+  //     });
 
-      if (error) {
-        toast.error("Error register");
-        return;
-      }
+  //     if (error) {
+  //       toast.error("Error register");
+  //       return;
+  //     }
 
-      toast.success("Berhasil create!");
-      router.refresh();
-    } catch (error) {
-      toast.error("Terjadi kesalahan. Coba lagi.");
-    }
-  };
+  //     toast.success("Berhasil create!");
+  //     router.refresh();
+  //   } catch (error) {
+  //     toast.error("Terjadi kesalahan. Coba lagi.");
+  //   }
+  // };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
