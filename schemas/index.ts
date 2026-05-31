@@ -7,6 +7,8 @@ export const loginSchema = z.object({
   password: z.string().min(6, "Password minimal 6 karakter"),
 });
 
+export type LoginFormData = z.infer<typeof loginSchema>;
+
 export const registerSchema = z.object({
   name: z.string().min(2, "Nama minimal 2 karakter"),
   email: z.email("Email tidak valid"),
@@ -85,6 +87,8 @@ export const invoiceItemSchema = z.object({
   total: z.number().min(0),
 });
 
+export type InvoiceFormItem = z.infer<typeof invoiceItemSchema>;
+
 export const invoiceSchema = z.object({
   customerId: z.string().min(1, "Pilih pelanggan"),
   vehicleId: z.string().min(1, "Pilih kendaraan"),
@@ -94,7 +98,7 @@ export const invoiceSchema = z.object({
   paymentStatus: z.enum(["unpaid", "dp", "paid"]),
   paidAmount: z.number().min(0).default(0),
   notes: z.string().optional(),
-  mechanicName: z.string().optional(),
+  mechanicName: z.string().min(1, "Masukan nama mekanik"),
 });
 
 export type InvoiceFormData = z.infer<typeof invoiceSchema>;

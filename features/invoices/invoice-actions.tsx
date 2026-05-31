@@ -5,38 +5,72 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { updatePaymentStatus } from "@/actions/invoices";
-import { generateWhatsAppLink, generateReminderMessage, formatCurrency } from "@/lib/utils";
 import {
-  MoreHorizontal, CreditCard, MessageSquare, Download, Printer, Loader2,
+  generateWhatsAppLink,
+  generateReminderMessage,
+  formatCurrency,
+} from "@/lib/utils";
+import {
+  MoreHorizontal,
+  CreditCard,
+  MessageSquare,
+  Download,
+  Printer,
+  Loader2,
 } from "lucide-react";
 import type { Invoice } from "@/types";
 
 interface InvoiceActionsProps {
-  invoice: Invoice & { customer: { fullName: string; phoneNumber: string }; vehicle: { plateNumber: string } };
+  invoice: Invoice & {
+    customer: { fullName: string; phoneNumber: string };
+    vehicle: { plateNumber: string };
+  };
 }
 
 export function InvoiceActions({ invoice }: InvoiceActionsProps) {
   const router = useRouter();
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState(invoice.paymentStatus);
-  const [paidAmount, setPaidAmount] = useState(parseFloat(invoice.paidAmount) || 0);
+  const [paidAmount, setPaidAmount] = useState(
+    parseFloat(invoice.paidAmount) || 0,
+  );
   const [saving, setSaving] = useState(false);
 
   const handleUpdatePayment = async () => {
+    if (paidAmount <= 0) {
+      toast.error("Jumlah pembayaran harus lebih besar dari 0");
+      return;
+    }
     setSaving(true);
     try {
-      const result = await updatePaymentStatus(invoice.id, paymentStatus, paidAmount);
+      const result = await updatePaymentStatus(
+        invoice.id,
+        paymentStatus,
+        paidAmount,
+      );
       if (result.success) {
         toast.success(result.message);
         setPaymentOpen(false);
@@ -75,11 +109,22 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
     doc.setTextColor(0);
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
-    doc.text(`INVOICE: ${invoice.invoiceNumber}`, pageWidth - 14, 20, { align: "right" });
+    doc.text(`INVOICE: ${invoice.invoiceNumber}`, pageWidth - 14, 20, {
+      align: "right",
+    });
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(100);
-    doc.text(new Date(invoice.createdAt).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" }), pageWidth - 14, 27, { align: "right" });
+    doc.text(
+      new Date(invoice.createdAt).toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      }),
+      pageWidth - 14,
+      27,
+      { align: "right" },
+    );
 
     // Divider
     doc.setDrawColor(200);
@@ -131,18 +176,27 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
     doc.setFontSize(9);
     doc.setTextColor(100);
     doc.text("Subtotal:", summaryX, finalY);
-    doc.text(formatCurrency(invoice.subtotal), pageWidth - 14, finalY, { align: "right" });
+    doc.text(formatCurrency(invoice.subtotal), pageWidth - 14, finalY, {
+      align: "right",
+    });
 
     if (parseFloat(invoice.discount) > 0) {
       doc.text("Diskon:", summaryX, finalY + 6);
       doc.setTextColor(34, 197, 94);
-      doc.text(`-${formatCurrency(invoice.discount)}`, pageWidth - 14, finalY + 6, { align: "right" });
+      doc.text(
+        `-${formatCurrency(invoice.discount)}`,
+        pageWidth - 14,
+        finalY + 6,
+        { align: "right" },
+      );
       doc.setTextColor(100);
     }
 
     if (parseFloat(invoice.tax) > 0) {
       doc.text("Pajak:", summaryX, finalY + 12);
-      doc.text(formatCurrency(invoice.tax), pageWidth - 14, finalY + 12, { align: "right" });
+      doc.text(formatCurrency(invoice.tax), pageWidth - 14, finalY + 12, {
+        align: "right",
+      });
     }
 
     doc.setDrawColor(200);
@@ -152,7 +206,9 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
     doc.setTextColor(0);
     doc.text("TOTAL:", summaryX, finalY + 23);
     doc.setTextColor(124, 58, 237);
-    doc.text(formatCurrency(invoice.total), pageWidth - 14, finalY + 23, { align: "right" });
+    doc.text(formatCurrency(invoice.total), pageWidth - 14, finalY + 23, {
+      align: "right",
+    });
 
     // Status
     doc.setFontSize(9);
@@ -164,12 +220,21 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
     };
     const [r, g, b] = statusColors[invoice.paymentStatus] || [100, 100, 100];
     doc.setTextColor(r, g, b);
-    doc.text(`Status: ${invoice.paymentStatus === "paid" ? "LUNAS" : invoice.paymentStatus === "dp" ? "DP" : "BELUM BAYAR"}`, 14, finalY + 23);
+    doc.text(
+      `Status: ${invoice.paymentStatus === "paid" ? "LUNAS" : invoice.paymentStatus === "dp" ? "DP" : "BELUM BAYAR"}`,
+      14,
+      finalY + 23,
+    );
 
     // Footer
     doc.setTextColor(150);
     doc.setFontSize(8);
-    doc.text("Terima kasih telah mempercayakan kendaraan Anda kepada BengkelPro", pageWidth / 2, 285, { align: "center" });
+    doc.text(
+      "Terima kasih telah mempercayakan kendaraan Anda kepada BengkelPro",
+      pageWidth / 2,
+      285,
+      { align: "center" },
+    );
 
     doc.save(`${invoice.invoiceNumber}.pdf`);
     toast.success("PDF berhasil diunduh");
@@ -182,14 +247,22 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
       invoiceNumber: invoice.invoiceNumber,
       amount: parseFloat(invoice.remainingAmount),
     });
-    const link = generateWhatsAppLink(invoice.customer?.phoneNumber || "", message);
+    const link = generateWhatsAppLink(
+      invoice.customer?.phoneNumber || "",
+      message,
+    );
     window.open(link, "_blank");
   };
 
   return (
     <>
       <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" onClick={handleSendWA} className="gap-1.5 text-emerald-600 border-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleSendWA}
+          className="gap-1.5 text-emerald-600 border-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+        >
           <MessageSquare className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">WA Reminder</span>
         </Button>
@@ -225,13 +298,20 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
             <div className="bg-muted/50 rounded-lg p-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Total</span>
-                <span className="font-semibold">{formatCurrency(invoice.total)}</span>
+                <span className="font-semibold">
+                  {formatCurrency(invoice.total)}
+                </span>
               </div>
             </div>
 
             <div className="space-y-1.5">
               <Label>Status Pembayaran</Label>
-              <Select value={paymentStatus} onValueChange={(v) => setPaymentStatus(v as typeof paymentStatus)}>
+              <Select
+                value={paymentStatus}
+                onValueChange={(v) =>
+                  setPaymentStatus(v as typeof paymentStatus)
+                }
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -249,19 +329,32 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
                 <Input
                   type="number"
                   value={paidAmount}
-                  onChange={(e) => setPaidAmount(parseFloat(e.target.value) || 0)}
+                  onChange={(e) =>
+                    setPaidAmount(parseFloat(e.target.value) || 0)
+                  }
                   min={0}
+                  className={paidAmount <= 0 ? "border-destructive" : ""}
                 />
+                {paidAmount <= 0 && (
+                  <p className="text-[10px] text-destructive mt-1">
+                    Jumlah bayar tidak boleh nol.
+                  </p>
+                )}
                 {paymentStatus === "dp" && (
                   <p className="text-xs text-muted-foreground">
-                    Sisa: {formatCurrency(Math.max(0, parseFloat(invoice.total) - paidAmount))}
+                    Sisa:{" "}
+                    {formatCurrency(
+                      Math.max(0, parseFloat(invoice.total) - paidAmount),
+                    )}
                   </p>
                 )}
               </div>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPaymentOpen(false)}>Batal</Button>
+            <Button variant="outline" onClick={() => setPaymentOpen(false)}>
+              Batal
+            </Button>
             <Button onClick={handleUpdatePayment} disabled={saving}>
               {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Simpan

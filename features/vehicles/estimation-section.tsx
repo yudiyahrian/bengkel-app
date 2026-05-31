@@ -5,20 +5,38 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { estimationSchema, type EstimationFormData } from "@/schemas";
-import { createEstimation, markEstimationSolved, deleteEstimation } from "@/actions/reminders";
+import {
+  createEstimation,
+  markEstimationSolved,
+  deleteEstimation,
+} from "@/actions/reminders";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import {
-  AlertCircle, CheckCircle2, Plus, Check, Trash2, Clock, Loader2,
+  AlertCircle,
+  CheckCircle2,
+  Plus,
+  Check,
+  Trash2,
+  Clock,
+  Loader2,
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { VehicleEstimation } from "@/types";
@@ -31,22 +49,48 @@ interface EstimationSectionProps {
 }
 
 const STATUS_CONFIG = {
-  active: { label: "Aktif", color: "text-red-600 bg-red-500/10 border-red-200 dark:border-red-900" },
-  in_progress: { label: "Dikerjakan", color: "text-amber-600 bg-amber-500/10 border-amber-200 dark:border-amber-900" },
-  solved: { label: "Selesai", color: "text-emerald-600 bg-emerald-500/10 border-emerald-200 dark:border-emerald-900" },
+  active: {
+    label: "Aktif",
+    color: "text-red-600 bg-red-500/10 border-red-200 dark:border-red-900",
+  },
+  in_progress: {
+    label: "Dikerjakan",
+    color:
+      "text-amber-600 bg-amber-500/10 border-amber-200 dark:border-amber-900",
+  },
+  solved: {
+    label: "Selesai",
+    color:
+      "text-emerald-600 bg-emerald-500/10 border-emerald-200 dark:border-emerald-900",
+  },
 };
 
-export function EstimationSection({ vehicleId, activeEstimations, solvedEstimations }: EstimationSectionProps) {
+export function EstimationSection({
+  vehicleId,
+  activeEstimations,
+  solvedEstimations,
+}: EstimationSectionProps) {
   const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
   const [showSolved, setShowSolved] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, reset, control, formState: { errors } } =
-    useForm<EstimationFormData>({
-      resolver: zodResolver(estimationSchema),
-      defaultValues: { vehicleId, issueName: "", issueDescription: "", status: "active", estimatedCost: null },
-    });
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(estimationSchema),
+    defaultValues: {
+      vehicleId,
+      issueName: "",
+      issueDescription: "",
+      status: "active",
+      estimatedCost: null,
+    },
+  });
 
   const onSubmit = async (data: EstimationFormData) => {
     setLoading(true);
@@ -69,14 +113,18 @@ export function EstimationSection({ vehicleId, activeEstimations, solvedEstimati
 
   const handleSolve = async (id: string) => {
     const result = await markEstimationSolved(id);
-    if (result.success) { toast.success(result.message); router.refresh(); }
-    else toast.error(result.error);
+    if (result.success) {
+      toast.success(result.message);
+      router.refresh();
+    } else toast.error(result.error);
   };
 
   const handleDelete = async (id: string) => {
     const result = await deleteEstimation(id);
-    if (result.success) { toast.success(result.message); router.refresh(); }
-    else toast.error(result.error);
+    if (result.success) {
+      toast.success(result.message);
+      router.refresh();
+    } else toast.error(result.error);
   };
 
   return (
@@ -86,7 +134,9 @@ export function EstimationSection({ vehicleId, activeEstimations, solvedEstimati
         <div className="flex items-center justify-between px-5 py-3 border-b border-border">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-red-500" />
-            <h3 className="font-semibold text-sm">Masalah Aktif ({activeEstimations.length})</h3>
+            <h3 className="font-semibold text-sm">
+              Masalah Aktif ({activeEstimations.length})
+            </h3>
           </div>
           <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
             <Plus className="w-3.5 h-3.5 mr-1.5" /> Tambah Masalah
@@ -105,18 +155,24 @@ export function EstimationSection({ vehicleId, activeEstimations, solvedEstimati
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STATUS_CONFIG[est.status].color}`}>
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STATUS_CONFIG[est.status].color}`}
+                      >
                         {STATUS_CONFIG[est.status].label}
                       </span>
                       <p className="font-semibold text-sm">{est.issueName}</p>
                     </div>
                     {est.issueDescription && (
-                      <p className="text-xs text-muted-foreground mb-1">{est.issueDescription}</p>
+                      <p className="text-xs text-muted-foreground mb-1">
+                        {est.issueDescription}
+                      </p>
                     )}
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
                       <span>{formatDate(est.createdAt)}</span>
                       {est.estimatedCost && (
-                        <span className="text-amber-600 font-medium">Est: {formatCurrency(est.estimatedCost)}</span>
+                        <span className="text-amber-600 font-medium">
+                          Est: {formatCurrency(est.estimatedCost)}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -154,9 +210,13 @@ export function EstimationSection({ vehicleId, activeEstimations, solvedEstimati
           >
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              <h3 className="font-semibold text-sm">Masalah Selesai ({solvedEstimations.length})</h3>
+              <h3 className="font-semibold text-sm">
+                Masalah Selesai ({solvedEstimations.length})
+              </h3>
             </div>
-            <span className="text-xs text-muted-foreground">{showSolved ? "Sembunyikan" : "Tampilkan"}</span>
+            <span className="text-xs text-muted-foreground">
+              {showSolved ? "Sembunyikan" : "Tampilkan"}
+            </span>
           </button>
 
           {showSolved && (
@@ -165,9 +225,12 @@ export function EstimationSection({ vehicleId, activeEstimations, solvedEstimati
                 <div key={est.id} className="px-5 py-3 opacity-70">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-medium line-through text-muted-foreground">{est.issueName}</p>
+                      <p className="text-sm font-medium line-through text-muted-foreground">
+                        {est.issueName}
+                      </p>
                       <p className="text-xs text-muted-foreground">
-                        Selesai: {formatDate(est.solvedDate)} · Dilaporkan: {formatDate(est.createdAt)}
+                        Selesai: {formatDate(est.solvedDate)} · Dilaporkan:{" "}
+                        {formatDate(est.createdAt)}
                       </p>
                     </div>
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
@@ -190,13 +253,24 @@ export function EstimationSection({ vehicleId, activeEstimations, solvedEstimati
 
             <div className="space-y-1.5">
               <Label>Nama Masalah *</Label>
-              <Input {...register("issueName")} placeholder="Radiator bocor, Rem blong..." />
-              {errors.issueName && <p className="text-xs text-destructive">{errors.issueName.message}</p>}
+              <Input
+                {...register("issueName")}
+                placeholder="Radiator bocor, Rem blong..."
+              />
+              {errors.issueName && (
+                <p className="text-xs text-destructive">
+                  {errors.issueName.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
               <Label>Deskripsi</Label>
-              <Textarea {...register("issueDescription")} placeholder="Keterangan lebih detail..." rows={3} />
+              <Textarea
+                {...register("issueDescription")}
+                placeholder="Keterangan lebih detail..."
+                rows={3}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -232,7 +306,14 @@ export function EstimationSection({ vehicleId, activeEstimations, solvedEstimati
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAddOpen(false)} disabled={loading}>Batal</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAddOpen(false)}
+                disabled={loading}
+              >
+                Batal
+              </Button>
               <Button type="submit" disabled={loading}>
                 {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 Tambah Masalah

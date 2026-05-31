@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [],
   },
+  allowedDevOrigins: ["debra-belonoid-allowably.ngrok-free.dev"],
 };
 
 export default nextConfig;

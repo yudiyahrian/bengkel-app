@@ -3,7 +3,11 @@ export type PaymentStatus = "unpaid" | "dp" | "paid";
 export type ItemType = "product" | "service";
 export type MovementType = "in" | "out" | "adjustment";
 export type EstimationStatus = "active" | "in_progress" | "solved";
-export type ReminderType = "oil_change" | "periodic_service" | "unpaid_invoice" | "custom";
+export type ReminderType =
+  | "oil_change"
+  | "periodic_service"
+  | "unpaid_invoice"
+  | "custom";
 export type ReminderStatus = "pending" | "sent" | "done" | "cancelled";
 
 export interface User {
@@ -179,30 +183,4 @@ export interface RevenueChartData {
   revenue: number;
   profit: number;
   transactions: number;
-}
-
-// ─── Form Types ───────────────────────────────────────────────────────────────
-
-export interface InvoiceFormItem {
-  id: string;
-  itemType: ItemType;
-  productId?: string;
-  serviceId?: string;
-  itemName: string;
-  quantity: number;
-  price: number;
-  costPrice: number;
-  total: number;
-}
-
-export interface InvoiceFormData {
-  customerId: string;
-  vehicleId: string;
-  items: InvoiceFormItem[];
-  discount: number;
-  tax: number;
-  paymentStatus: PaymentStatus;
-  paidAmount: number;
-  notes?: string;
-  mechanicName?: string;
 }

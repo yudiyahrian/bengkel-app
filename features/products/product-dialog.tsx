@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { productSchema, type ProductFormData } from "@/schemas";
 import { createProduct, updateProduct } from "@/actions/products";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,21 +26,39 @@ interface ProductDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function ProductDialog({ product, open, onOpenChange }: ProductDialogProps) {
+export function ProductDialog({
+  product,
+  open,
+  onOpenChange,
+}: ProductDialogProps) {
   const router = useRouter();
   const isEdit = !!product;
   const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, reset, watch, formState: { errors } } =
-    useForm<ProductFormData>({
-      resolver: zodResolver(productSchema),
-      defaultValues: { name: "", category: "", costPrice: 0, sellingPrice: 0, stock: 0, minimumStock: 5, unit: "pcs" },
-    });
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(productSchema),
+    defaultValues: {
+      name: "",
+      category: "",
+      costPrice: 0,
+      sellingPrice: 0,
+      stock: 0,
+      minimumStock: 5,
+      unit: "pcs",
+    },
+  });
 
   const costPrice = watch("costPrice") || 0;
   const sellingPrice = watch("sellingPrice") || 0;
   const profit = sellingPrice - costPrice;
-  const margin = sellingPrice > 0 ? ((profit / sellingPrice) * 100).toFixed(1) : "0";
+  const margin =
+    sellingPrice > 0 ? ((profit / sellingPrice) * 100).toFixed(1) : "0";
 
   useEffect(() => {
     if (product) {
@@ -50,14 +72,24 @@ export function ProductDialog({ product, open, onOpenChange }: ProductDialogProp
         unit: product.unit || "pcs",
       });
     } else {
-      reset({ name: "", category: "", costPrice: 0, sellingPrice: 0, stock: 0, minimumStock: 5, unit: "pcs" });
+      reset({
+        name: "",
+        category: "",
+        costPrice: 0,
+        sellingPrice: 0,
+        stock: 0,
+        minimumStock: 5,
+        unit: "pcs",
+      });
     }
   }, [product, reset]);
 
   const onSubmit = async (data: ProductFormData) => {
     setLoading(true);
     try {
-      const result = isEdit ? await updateProduct(product!.id, data) : await createProduct(data);
+      const result = isEdit
+        ? await updateProduct(product!.id, data)
+        : await createProduct(data);
       if (result.success) {
         toast.success(result.message);
         onOpenChange(false);
@@ -83,13 +115,23 @@ export function ProductDialog({ product, open, onOpenChange }: ProductDialogProp
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2 space-y-1.5">
               <Label>Nama Produk *</Label>
-              <Input {...register("name")} placeholder="Oli Mesin Shell 10W-40" />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+              <Input
+                {...register("name")}
+                placeholder="Oli Mesin Shell 10W-40"
+              />
+              {errors.name && (
+                <p className="text-xs text-destructive">
+                  {errors.name.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
               <Label>Kategori</Label>
-              <Input {...register("category")} placeholder="Oli, Filter, Rem..." />
+              <Input
+                {...register("category")}
+                placeholder="Oli, Filter, Rem..."
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -99,14 +141,32 @@ export function ProductDialog({ product, open, onOpenChange }: ProductDialogProp
 
             <div className="space-y-1.5">
               <Label>Harga Beli (Rp) *</Label>
-              <Input type="number" {...register("costPrice", { valueAsNumber: true })} placeholder="0" min={0} />
-              {errors.costPrice && <p className="text-xs text-destructive">{errors.costPrice.message}</p>}
+              <Input
+                type="number"
+                {...register("costPrice", { valueAsNumber: true })}
+                placeholder="0"
+                min={0}
+              />
+              {errors.costPrice && (
+                <p className="text-xs text-destructive">
+                  {errors.costPrice.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
               <Label>Harga Jual (Rp) *</Label>
-              <Input type="number" {...register("sellingPrice", { valueAsNumber: true })} placeholder="0" min={0} />
-              {errors.sellingPrice && <p className="text-xs text-destructive">{errors.sellingPrice.message}</p>}
+              <Input
+                type="number"
+                {...register("sellingPrice", { valueAsNumber: true })}
+                placeholder="0"
+                min={0}
+              />
+              {errors.sellingPrice && (
+                <p className="text-xs text-destructive">
+                  {errors.sellingPrice.message}
+                </p>
+              )}
             </div>
 
             {/* Profit preview */}
@@ -121,17 +181,34 @@ export function ProductDialog({ product, open, onOpenChange }: ProductDialogProp
 
             <div className="space-y-1.5">
               <Label>Stok Awal</Label>
-              <Input type="number" {...register("stock", { valueAsNumber: true })} placeholder="0" min={0} />
+              <Input
+                type="number"
+                {...register("stock", { valueAsNumber: true })}
+                placeholder="0"
+                min={0}
+              />
             </div>
 
             <div className="space-y-1.5">
               <Label>Stok Minimum</Label>
-              <Input type="number" {...register("minimumStock", { valueAsNumber: true })} placeholder="5" min={0} />
+              <Input
+                type="number"
+                {...register("minimumStock", { valueAsNumber: true })}
+                placeholder="5"
+                min={0}
+              />
             </div>
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>Batal</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={loading}
+            >
+              Batal
+            </Button>
             <Button type="submit" disabled={loading}>
               {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {isEdit ? "Simpan" : "Tambah Produk"}

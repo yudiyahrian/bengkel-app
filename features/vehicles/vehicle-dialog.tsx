@@ -6,13 +6,21 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { vehicleSchema, type VehicleFormData } from "@/schemas";
 import { createVehicle, updateVehicle } from "@/actions/vehicles";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -27,24 +35,35 @@ interface VehicleDialogProps {
   defaultCustomerId?: string;
 }
 
-export function VehicleDialog({ vehicle, customers, open, onOpenChange, defaultCustomerId }: VehicleDialogProps) {
+export function VehicleDialog({
+  vehicle,
+  customers,
+  open,
+  onOpenChange,
+  defaultCustomerId,
+}: VehicleDialogProps) {
   const router = useRouter();
   const isEdit = !!vehicle;
   const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, reset, control, formState: { errors } } =
-    useForm<VehicleFormData>({
-      resolver: zodResolver(vehicleSchema),
-      defaultValues: {
-        customerId: defaultCustomerId || "",
-        plateNumber: "",
-        brand: "",
-        model: "",
-        year: null,
-        color: "",
-        mileage: 0,
-      },
-    });
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    formState: { errors },
+  } = useForm<VehicleFormData>({
+    resolver: zodResolver(vehicleSchema),
+    defaultValues: {
+      customerId: defaultCustomerId || "",
+      plateNumber: "",
+      brand: "",
+      model: "",
+      year: null,
+      color: "",
+      mileage: 0,
+    },
+  });
 
   useEffect(() => {
     if (vehicle) {
@@ -58,14 +77,24 @@ export function VehicleDialog({ vehicle, customers, open, onOpenChange, defaultC
         mileage: vehicle.mileage || 0,
       });
     } else {
-      reset({ customerId: defaultCustomerId || "", plateNumber: "", brand: "", model: "", year: null, color: "", mileage: 0 });
+      reset({
+        customerId: defaultCustomerId || "",
+        plateNumber: "",
+        brand: "",
+        model: "",
+        year: null,
+        color: "",
+        mileage: 0,
+      });
     }
   }, [vehicle, reset, defaultCustomerId]);
 
   const onSubmit = async (data: VehicleFormData) => {
     setLoading(true);
     try {
-      const result = isEdit ? await updateVehicle(vehicle!.id, data) : await createVehicle(data);
+      const result = isEdit
+        ? await updateVehicle(vehicle!.id, data)
+        : await createVehicle(data);
       if (result.success) {
         toast.success(result.message);
         onOpenChange(false);
@@ -84,7 +113,9 @@ export function VehicleDialog({ vehicle, customers, open, onOpenChange, defaultC
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit Kendaraan" : "Daftarkan Kendaraan"}</DialogTitle>
+          <DialogTitle>
+            {isEdit ? "Edit Kendaraan" : "Daftarkan Kendaraan"}
+          </DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -109,30 +140,56 @@ export function VehicleDialog({ vehicle, customers, open, onOpenChange, defaultC
                   </Select>
                 )}
               />
-              {errors.customerId && <p className="text-xs text-destructive">{errors.customerId.message}</p>}
+              {errors.customerId && (
+                <p className="text-xs text-destructive">
+                  {errors.customerId.message}
+                </p>
+              )}
             </div>
 
             <div className="col-span-2 space-y-1.5">
               <Label>Nomor Plat *</Label>
-              <Input {...register("plateNumber")} placeholder="B 1234 ABC" className="font-mono uppercase" />
-              {errors.plateNumber && <p className="text-xs text-destructive">{errors.plateNumber.message}</p>}
+              <Input
+                {...register("plateNumber")}
+                placeholder="B 1234 ABC"
+                className="font-mono uppercase"
+              />
+              {errors.plateNumber && (
+                <p className="text-xs text-destructive">
+                  {errors.plateNumber.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
               <Label>Merek *</Label>
               <Input {...register("brand")} placeholder="Toyota, Honda..." />
-              {errors.brand && <p className="text-xs text-destructive">{errors.brand.message}</p>}
+              {errors.brand && (
+                <p className="text-xs text-destructive">
+                  {errors.brand.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
               <Label>Model *</Label>
               <Input {...register("model")} placeholder="Avanza, Vario..." />
-              {errors.model && <p className="text-xs text-destructive">{errors.model.message}</p>}
+              {errors.model && (
+                <p className="text-xs text-destructive">
+                  {errors.model.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
               <Label>Tahun</Label>
-              <Input type="number" {...register("year", { valueAsNumber: true })} placeholder="2020" min={1950} max={2026} />
+              <Input
+                type="number"
+                {...register("year", { valueAsNumber: true })}
+                placeholder="2020"
+                min={1950}
+                max={2026}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -142,12 +199,24 @@ export function VehicleDialog({ vehicle, customers, open, onOpenChange, defaultC
 
             <div className="col-span-2 space-y-1.5">
               <Label>Kilometer Saat Ini</Label>
-              <Input type="number" {...register("mileage", { valueAsNumber: true })} placeholder="0" min={0} />
+              <Input
+                type="number"
+                {...register("mileage", { valueAsNumber: true })}
+                placeholder="0"
+                min={0}
+              />
             </div>
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>Batal</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={loading}
+            >
+              Batal
+            </Button>
             <Button type="submit" disabled={loading}>
               {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {isEdit ? "Simpan" : "Daftarkan"}
@@ -159,7 +228,11 @@ export function VehicleDialog({ vehicle, customers, open, onOpenChange, defaultC
   );
 }
 
-export function AddVehicleButton({ defaultCustomerId }: { defaultCustomerId?: string }) {
+export function AddVehicleButton({
+  defaultCustomerId,
+}: {
+  defaultCustomerId?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
 
