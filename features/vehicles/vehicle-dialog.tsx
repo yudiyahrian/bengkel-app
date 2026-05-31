@@ -30,8 +30,9 @@ interface VehicleDialogProps {
 export function VehicleDialog({ vehicle, customers, open, onOpenChange, defaultCustomerId }: VehicleDialogProps) {
   const router = useRouter();
   const isEdit = !!vehicle;
+  const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, reset, control, formState: { errors } } =
     useForm<VehicleFormData>({
       resolver: zodResolver(vehicleSchema),
       defaultValues: {
@@ -62,13 +63,20 @@ export function VehicleDialog({ vehicle, customers, open, onOpenChange, defaultC
   }, [vehicle, reset, defaultCustomerId]);
 
   const onSubmit = async (data: VehicleFormData) => {
-    const result = isEdit ? await updateVehicle(vehicle!.id, data) : await createVehicle(data);
-    if (result.success) {
-      toast.success(result.message);
-      onOpenChange(false);
-      router.refresh();
-    } else {
-      toast.error(result.error);
+    setLoading(true);
+    try {
+      const result = isEdit ? await updateVehicle(vehicle!.id, data) : await createVehicle(data);
+      if (result.success) {
+        toast.success(result.message);
+        onOpenChange(false);
+        router.refresh();
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -139,9 +147,9 @@ export function VehicleDialog({ vehicle, customers, open, onOpenChange, defaultC
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>Batal</Button>
+            <Button type="submit" disabled={loading}>
+              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {isEdit ? "Simpan" : "Daftarkan"}
             </Button>
           </DialogFooter>

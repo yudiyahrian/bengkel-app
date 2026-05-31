@@ -135,13 +135,18 @@ export function InvoiceForm({ products, services, customers }: InvoiceFormProps)
       return;
     }
     setIsSubmitting(true);
-    const result = await createInvoice({ ...data, items });
-    setIsSubmitting(false);
-    if (result.success) {
-      toast.success(result.message);
-      router.push("/invoices");
-    } else {
-      toast.error(result.error);
+    try {
+      const result = await createInvoice({ ...data, items });
+      if (result.success) {
+        toast.success(result.message);
+        router.push("/invoices");
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

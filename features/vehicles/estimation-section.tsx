@@ -40,22 +40,30 @@ export function EstimationSection({ vehicleId, activeEstimations, solvedEstimati
   const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
   const [showSolved, setShowSolved] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, reset, control, formState: { errors } } =
     useForm<EstimationFormData>({
       resolver: zodResolver(estimationSchema),
       defaultValues: { vehicleId, issueName: "", issueDescription: "", status: "active", estimatedCost: null },
     });
 
   const onSubmit = async (data: EstimationFormData) => {
-    const result = await createEstimation(data);
-    if (result.success) {
-      toast.success(result.message);
-      setAddOpen(false);
-      reset();
-      router.refresh();
-    } else {
-      toast.error(result.error);
+    setLoading(true);
+    try {
+      const result = await createEstimation(data);
+      if (result.success) {
+        toast.success(result.message);
+        setAddOpen(false);
+        reset();
+        router.refresh();
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -224,9 +232,9 @@ export function EstimationSection({ vehicleId, activeEstimations, solvedEstimati
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>Batal</Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <Button type="button" variant="outline" onClick={() => setAddOpen(false)} disabled={loading}>Batal</Button>
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 Tambah Masalah
               </Button>
             </DialogFooter>

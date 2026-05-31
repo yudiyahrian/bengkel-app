@@ -25,8 +25,9 @@ interface ProductDialogProps {
 export function ProductDialog({ product, open, onOpenChange }: ProductDialogProps) {
   const router = useRouter();
   const isEdit = !!product;
+  const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, reset, watch, formState: { errors } } =
     useForm<ProductFormData>({
       resolver: zodResolver(productSchema),
       defaultValues: { name: "", category: "", costPrice: 0, sellingPrice: 0, stock: 0, minimumStock: 5, unit: "pcs" },
@@ -54,13 +55,20 @@ export function ProductDialog({ product, open, onOpenChange }: ProductDialogProp
   }, [product, reset]);
 
   const onSubmit = async (data: ProductFormData) => {
-    const result = isEdit ? await updateProduct(product!.id, data) : await createProduct(data);
-    if (result.success) {
-      toast.success(result.message);
-      onOpenChange(false);
-      router.refresh();
-    } else {
-      toast.error(result.error);
+    setLoading(true);
+    try {
+      const result = isEdit ? await updateProduct(product!.id, data) : await createProduct(data);
+      if (result.success) {
+        toast.success(result.message);
+        onOpenChange(false);
+        router.refresh();
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -123,9 +131,9 @@ export function ProductDialog({ product, open, onOpenChange }: ProductDialogProp
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>Batal</Button>
+            <Button type="submit" disabled={loading}>
+              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {isEdit ? "Simpan" : "Tambah Produk"}
             </Button>
           </DialogFooter>

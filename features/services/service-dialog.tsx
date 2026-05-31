@@ -26,8 +26,9 @@ interface ServiceDialogProps {
 export function ServiceDialog({ service, open, onOpenChange }: ServiceDialogProps) {
   const router = useRouter();
   const isEdit = !!service;
+  const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, reset, formState: { errors } } =
     useForm<ServiceFormData>({
       resolver: zodResolver(serviceSchema),
       defaultValues: { name: "", category: "", servicePrice: 0, notes: "" },
@@ -47,13 +48,20 @@ export function ServiceDialog({ service, open, onOpenChange }: ServiceDialogProp
   }, [service, reset]);
 
   const onSubmit = async (data: ServiceFormData) => {
-    const result = isEdit ? await updateService(service!.id, data) : await createService(data);
-    if (result.success) {
-      toast.success(result.message);
-      onOpenChange(false);
-      router.refresh();
-    } else {
-      toast.error(result.error);
+    setLoading(true);
+    try {
+      const result = isEdit ? await updateService(service!.id, data) : await createService(data);
+      if (result.success) {
+        toast.success(result.message);
+        onOpenChange(false);
+        router.refresh();
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -83,9 +91,9 @@ export function ServiceDialog({ service, open, onOpenChange }: ServiceDialogProp
             <Textarea {...register("notes")} placeholder="Deskripsi atau catatan layanan..." rows={2} />
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>Batal</Button>
+            <Button type="submit" disabled={loading}>
+              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {isEdit ? "Simpan" : "Tambah Layanan"}
             </Button>
           </DialogFooter>

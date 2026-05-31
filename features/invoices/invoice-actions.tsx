@@ -35,14 +35,19 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
 
   const handleUpdatePayment = async () => {
     setSaving(true);
-    const result = await updatePaymentStatus(invoice.id, paymentStatus, paidAmount);
-    setSaving(false);
-    if (result.success) {
-      toast.success(result.message);
-      setPaymentOpen(false);
-      router.refresh();
-    } else {
-      toast.error(result.error);
+    try {
+      const result = await updatePaymentStatus(invoice.id, paymentStatus, paidAmount);
+      if (result.success) {
+        toast.success(result.message);
+        setPaymentOpen(false);
+        router.refresh();
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setSaving(false);
     }
   };
 

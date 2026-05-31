@@ -27,8 +27,9 @@ export function AddReminderButton() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [reminderDate, setReminderDate] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const { handleSubmit, reset, control, setValue, watch, register, formState: { isSubmitting } } =
+  const { handleSubmit, reset, control, setValue, watch, register } =
     useForm<ReminderFormData>({
       resolver: zodResolver(reminderSchema),
       defaultValues: {
@@ -54,17 +55,24 @@ export function AddReminderButton() {
   };
 
   const onSubmit = async (data: ReminderFormData) => {
-    const result = await createReminder({
-      ...data,
-      reminderDate: reminderDate ? new Date(reminderDate) : data.reminderDate,
-    });
-    if (result.success) {
-      toast.success(result.message);
-      setOpen(false);
-      reset();
-      router.refresh();
-    } else {
-      toast.error(result.error);
+    setLoading(true);
+    try {
+      const result = await createReminder({
+        ...data,
+        reminderDate: reminderDate ? new Date(reminderDate) : data.reminderDate,
+      });
+      if (result.success) {
+        toast.success(result.message);
+        setOpen(false);
+        reset();
+        router.refresh();
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -163,9 +171,9 @@ export function AddReminderButton() {
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Batal</Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>Batal</Button>
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 Buat Pengingat
               </Button>
             </DialogFooter>

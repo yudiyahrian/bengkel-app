@@ -1,6 +1,7 @@
 "use client";
 
 import { useForm, Controller } from "react-hook-form";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { stockAdjustmentSchema, type StockAdjustmentFormData } from "@/schemas";
 import { adjustStock } from "@/actions/products";
@@ -27,8 +28,9 @@ interface StockAdjustDialogProps {
 
 export function StockAdjustDialog({ product, open, onOpenChange }: StockAdjustDialogProps) {
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, control, watch, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, control, watch, formState: { errors } } =
     useForm<StockAdjustmentFormData>({
       resolver: zodResolver(stockAdjustmentSchema),
       defaultValues: { productId: product.id, movementType: "in", quantity: 1, notes: "" },
@@ -44,13 +46,20 @@ export function StockAdjustDialog({ product, open, onOpenChange }: StockAdjustDi
     : quantity;
 
   const onSubmit = async (data: StockAdjustmentFormData) => {
-    const result = await adjustStock(data);
-    if (result.success) {
-      toast.success(result.message);
-      onOpenChange(false);
-      router.refresh();
-    } else {
-      toast.error(result.error);
+    setLoading(true);
+    try {
+      const result = await adjustStock(data);
+      if (result.success) {
+        toast.success(result.message);
+        onOpenChange(false);
+        router.refresh();
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -120,9 +129,9 @@ export function StockAdjustDialog({ product, open, onOpenChange }: StockAdjustDi
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
-            <Button type="submit" disabled={isSubmitting || newStock < 0}>
-              {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>Batal</Button>
+            <Button type="submit" disabled={loading || newStock < 0}>
+              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Simpan
             </Button>
           </DialogFooter>

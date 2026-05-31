@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema } from "@/schemas";
-import { signIn, signUp } from "@/lib/auth-client";
+import { signIn } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,17 +17,19 @@ type LoginFormData = { email: string; password: string };
 export function LoginForm() {
   const router = useRouter();
   const [showPw, setShowPw] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
   });
 
   const onSubmit = async (data: LoginFormData) => {
+    setLoading(true);
     try {
       const result = await signIn.email({
         email: data.email,
@@ -36,7 +38,6 @@ export function LoginForm() {
       });
 
       if (result.error) {
-        console.log(result.error);
         toast.error("Email atau password salah");
         return;
       }
@@ -44,36 +45,12 @@ export function LoginForm() {
       toast.success("Berhasil masuk!");
       router.push("/dashboard");
       router.refresh();
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setLoading(false);
     }
   };
-  // const onClickCreateDemoAccount = async () => {
-  //   try {
-  //     const { error } = await signUp.email({
-  //       name: "Admin BengkelPro", // required
-  //       email: "admin@bengkel.com", // required
-  //       password: "admin123", // required
-  //       role: "admin",
-  //     });
-  //     await signUp.email({
-  //       name: "Kasir Utama",
-  //       email: "kasir@bengkel.com",
-  //       password: "kasir123", // required
-  //       role: "cashier",
-  //     });
-
-  //     if (error) {
-  //       toast.error("Error register");
-  //       return;
-  //     }
-
-  //     toast.success("Berhasil create!");
-  //     router.refresh();
-  //   } catch (error) {
-  //     toast.error("Terjadi kesalahan. Coba lagi.");
-  //   }
-  // };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -119,8 +96,8 @@ export function LoginForm() {
         )}
       </div>
 
-      <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? (
+      <Button type="submit" className="w-full" disabled={loading}>
+        {loading ? (
           <>
             <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Memproses...
           </>
@@ -128,10 +105,6 @@ export function LoginForm() {
           "Masuk"
         )}
       </Button>
-
-      {/*<Button onClick={onClickCreateDemoAccount} className="w-full">
-        Create Demo Account
-      </Button>*/}
 
       <div className="bg-muted/50 rounded-lg p-3 text-xs text-muted-foreground space-y-1">
         <p className="font-medium">Demo akun:</p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { customerSchema, type CustomerFormData } from "@/schemas";
@@ -26,12 +26,13 @@ interface CustomerDialogProps {
 export function CustomerDialog({ customer, open, onOpenChange }: CustomerDialogProps) {
   const router = useRouter();
   const isEdit = !!customer;
+  const [loading, setLoading] = useState(false);
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<CustomerFormData>({
     resolver: zodResolver(customerSchema),
     defaultValues: {
@@ -58,16 +59,23 @@ export function CustomerDialog({ customer, open, onOpenChange }: CustomerDialogP
   }, [customer, reset]);
 
   const onSubmit = async (data: CustomerFormData) => {
-    const result = isEdit
-      ? await updateCustomer(customer!.id, data)
-      : await createCustomer(data);
+    setLoading(true);
+    try {
+      const result = isEdit
+        ? await updateCustomer(customer!.id, data)
+        : await createCustomer(data);
 
-    if (result.success) {
-      toast.success(result.message);
-      onOpenChange(false);
-      router.refresh();
-    } else {
-      toast.error(result.error);
+      if (result.success) {
+        toast.success(result.message);
+        onOpenChange(false);
+        router.refresh();
+      } else {
+        toast.error(result.error);
+      }
+    } catch (err) {
+      toast.error("Terjadi kesalahan. Coba lagi.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -110,11 +118,11 @@ export function CustomerDialog({ customer, open, onOpenChange }: CustomerDialogP
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
               Batal
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+            <Button type="submit" disabled={loading}>
+              {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {isEdit ? "Simpan Perubahan" : "Tambah Pelanggan"}
             </Button>
           </DialogFooter>
