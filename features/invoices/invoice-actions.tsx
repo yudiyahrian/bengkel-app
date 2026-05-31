@@ -41,6 +41,7 @@ import {
   Printer,
   Loader2,
 } from "lucide-react";
+import { XenditPaymentButton } from "@/features/payments/xendit-payment-button";
 import type { Invoice } from "@/types";
 
 interface InvoiceActionsProps {
@@ -257,6 +258,20 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
   return (
     <>
       <div className="flex items-center gap-2">
+        {/* Xendit payment link — only show when not fully paid */}
+        {invoice.paymentStatus !== "paid" && (
+          <XenditPaymentButton
+            invoiceId={invoice.id}
+            invoiceNumber={invoice.invoiceNumber}
+            amount={parseFloat(invoice.remainingAmount)}
+            customerName={invoice.customer?.fullName || ""}
+            customerPhone={invoice.customer?.phoneNumber || ""}
+            plateNumber={invoice.vehicle?.plateNumber || ""}
+            variant="default"
+            size="sm"
+          />
+        )}
+
         <Button
           variant="outline"
           size="sm"

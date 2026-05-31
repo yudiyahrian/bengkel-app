@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
-const PUBLIC_PATHS = ["/login", "/api/auth", "/api/demo"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/api/auth",
+  "/api/demo",
+  "/api/xendit/webhook",
+];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

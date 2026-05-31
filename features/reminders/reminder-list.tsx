@@ -13,10 +13,17 @@ import {
   getReminderTypeLabel,
 } from "@/lib/utils";
 import {
-  MessageSquare, Check, Trash2, Bell, AlertTriangle, Clock, CheckCircle,
+  MessageSquare,
+  Check,
+  Trash2,
+  Bell,
+  AlertTriangle,
+  Clock,
+  CheckCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Reminder } from "@/types";
+import { XenditPaymentButton } from "@/features/payments/xendit-payment-button";
 
 const STATUS_TABS = [
   { label: "Semua", value: "" },
@@ -26,7 +33,10 @@ const STATUS_TABS = [
   { label: "Dibatalkan", value: "cancelled" },
 ];
 
-const TYPE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+const TYPE_ICONS: Record<
+  string,
+  React.ComponentType<{ className?: string }>
+> = {
   oil_change: Bell,
   periodic_service: Clock,
   unpaid_invoice: AlertTriangle,
@@ -54,16 +64,20 @@ export function ReminderList({ reminders }: ReminderListProps) {
     : reminders;
 
   const handleSendWA = (reminder: Reminder) => {
-    const message = reminder.message || generateReminderMessage(
-      reminder.reminderType,
-      {
+    const message =
+      reminder.message ||
+      generateReminderMessage(reminder.reminderType, {
         customerName: reminder.customer?.fullName || "",
         plateNumber: reminder.vehicle?.plateNumber || "",
         invoiceNumber: reminder.invoice?.invoiceNumber,
-        amount: reminder.invoice ? parseFloat(reminder.invoice.remainingAmount) : undefined,
-      }
+        amount: reminder.invoice
+          ? parseFloat(reminder.invoice.remainingAmount)
+          : undefined,
+      });
+    const link = generateWhatsAppLink(
+      reminder.customer?.phoneNumber || "",
+      message,
     );
-    const link = generateWhatsAppLink(reminder.customer?.phoneNumber || "", message);
     window.open(link, "_blank");
 
     // Auto-mark as sent
@@ -72,20 +86,24 @@ export function ReminderList({ reminders }: ReminderListProps) {
 
   const handleMarkDone = async (id: string) => {
     const result = await updateReminderStatus(id, "done");
-    if (result.success) { toast.success(result.message); router.refresh(); }
-    else toast.error(result.error);
+    if (result.success) {
+      toast.success(result.message);
+      router.refresh();
+    } else toast.error(result.error);
   };
 
   const handleDelete = async () => {
     if (!deleteId) return;
     const result = await deleteReminder(deleteId);
-    if (result.success) { toast.success(result.message); router.refresh(); }
-    else toast.error(result.error);
+    if (result.success) {
+      toast.success(result.message);
+      router.refresh();
+    } else toast.error(result.error);
     setDeleteId(null);
   };
 
   const overdueCount = reminders.filter(
-    (r) => r.status === "pending" && new Date(r.reminderDate) < new Date()
+    (r) => r.status === "pending" && new Date(r.reminderDate) < new Date(),
   ).length;
 
   return (
@@ -94,7 +112,8 @@ export function ReminderList({ reminders }: ReminderListProps) {
         <div className="flex items-center gap-2 p-3 rounded-lg bg-red-500/10 border border-red-200 dark:border-red-900">
           <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0" />
           <p className="text-sm text-red-700 dark:text-red-400">
-            <span className="font-semibold">{overdueCount} pengingat</span> sudah melewati tanggal jatuh tempo
+            <span className="font-semibold">{overdueCount} pengingat</span>{" "}
+            sudah melewati tanggal jatuh tempo
           </p>
         </div>
       )}
@@ -114,12 +133,14 @@ export function ReminderList({ reminders }: ReminderListProps) {
               className="gap-1.5"
             >
               {tab.label}
-              <span className={cn(
-                "text-xs rounded-full px-1.5 py-0.5 min-w-[18px] text-center",
-                activeTab === tab.value
-                  ? "bg-white/20 text-white"
-                  : "bg-muted text-muted-foreground"
-              )}>
+              <span
+                className={cn(
+                  "text-xs rounded-full px-1.5 py-0.5 min-w-[18px] text-center",
+                  activeTab === tab.value
+                    ? "bg-white/20 text-white"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
                 {count}
               </span>
             </Button>
@@ -136,7 +157,9 @@ export function ReminderList({ reminders }: ReminderListProps) {
       ) : (
         <div className="space-y-2">
           {filtered.map((reminder) => {
-            const isOverdue = reminder.status === "pending" && new Date(reminder.reminderDate) < new Date();
+            const isOverdue =
+              reminder.status === "pending" &&
+              new Date(reminder.reminderDate) < new Date();
             const TypeIcon = TYPE_ICONS[reminder.reminderType] || Bell;
 
             return (
@@ -144,23 +167,31 @@ export function ReminderList({ reminders }: ReminderListProps) {
                 key={reminder.id}
                 className={cn(
                   "bg-card rounded-xl border p-4 flex items-start gap-4 transition-all",
-                  isOverdue ? "border-red-200 dark:border-red-900/60 bg-red-500/5" : "border-border"
+                  isOverdue
+                    ? "border-red-200 dark:border-red-900/60 bg-red-500/5"
+                    : "border-border",
                 )}
               >
-                <div className={cn(
-                  "w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0",
-                  TYPE_COLORS[reminder.reminderType] || "bg-muted"
-                )}>
+                <div
+                  className={cn(
+                    "w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0",
+                    TYPE_COLORS[reminder.reminderType] || "bg-muted",
+                  )}
+                >
                   <TypeIcon className="w-4 h-4" />
                 </div>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <p className="font-semibold text-sm">{reminder.customer?.fullName}</p>
-                    <span className={cn(
-                      "text-xs px-2 py-0.5 rounded-full border",
-                      TYPE_COLORS[reminder.reminderType]
-                    )}>
+                    <p className="font-semibold text-sm">
+                      {reminder.customer?.fullName}
+                    </p>
+                    <span
+                      className={cn(
+                        "text-xs px-2 py-0.5 rounded-full border",
+                        TYPE_COLORS[reminder.reminderType],
+                      )}
+                    >
                       {getReminderTypeLabel(reminder.reminderType)}
                     </span>
                     {isOverdue && (
@@ -170,40 +201,70 @@ export function ReminderList({ reminders }: ReminderListProps) {
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {reminder.vehicle?.plateNumber} · {reminder.vehicle?.brand} {reminder.vehicle?.model}
+                    {reminder.vehicle?.plateNumber} · {reminder.vehicle?.brand}{" "}
+                    {reminder.vehicle?.model}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Jatuh tempo: <span className={isOverdue ? "text-red-600 font-medium" : ""}>{formatDate(reminder.reminderDate)}</span>
+                    Jatuh tempo:{" "}
+                    <span
+                      className={isOverdue ? "text-red-600 font-medium" : ""}
+                    >
+                      {formatDate(reminder.reminderDate)}
+                    </span>
                   </p>
                   {reminder.message && (
-                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2 italic">"{reminder.message}"</p>
+                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2 italic">
+                      "{reminder.message}"
+                    </p>
                   )}
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-shrink-0">
-                  {reminder.status !== "done" && reminder.status !== "cancelled" && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 gap-1.5 text-emerald-600 border-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950"
-                        onClick={() => handleSendWA(reminder)}
-                        title="Kirim WhatsApp"
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline text-xs">WA</span>
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 text-muted-foreground hover:text-emerald-600"
-                        onClick={() => handleMarkDone(reminder.id)}
-                        title="Tandai selesai"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </Button>
-                    </>
-                  )}
+                  {reminder.status !== "done" &&
+                    reminder.status !== "cancelled" && (
+                      <>
+                        {/* Payment link — only for unpaid invoice reminders that have an invoice */}
+                        {reminder.reminderType === "unpaid_invoice" &&
+                          reminder.invoice &&
+                          reminder.invoice.paymentStatus !== "paid" && (
+                            <XenditPaymentButton
+                              invoiceId={reminder.invoice.id}
+                              invoiceNumber={reminder.invoice.invoiceNumber}
+                              amount={parseFloat(
+                                reminder.invoice.remainingAmount,
+                              )}
+                              customerName={reminder.customer?.fullName || ""}
+                              customerPhone={
+                                reminder.customer?.phoneNumber || ""
+                              }
+                              plateNumber={reminder.vehicle?.plateNumber || ""}
+                              variant="outline"
+                              size="sm"
+                              autoWhatsApp
+                            />
+                          )}
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 gap-1.5 text-emerald-600 border-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                          onClick={() => handleSendWA(reminder)}
+                          title="Kirim WhatsApp"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline text-xs">WA</span>
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-muted-foreground hover:text-emerald-600"
+                          onClick={() => handleMarkDone(reminder.id)}
+                          title="Tandai selesai"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </Button>
+                      </>
+                    )}
                   {reminder.status === "done" && (
                     <CheckCircle className="w-5 h-5 text-emerald-500" />
                   )}
