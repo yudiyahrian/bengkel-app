@@ -18,49 +18,6 @@ import bcrypt from "bcryptjs";
 async function seed() {
   console.log("🌱 Seeding database...");
 
-  // ─── Users ─────────────────────────────────────────────────────────────────
-  console.log("👤 Creating users...");
-  const adminId = createId();
-  const cashierId = createId();
-
-  await db.insert(user).values([
-    {
-      id: adminId,
-      name: "Admin BengkelPro",
-      email: "admin@bengkel.com",
-      emailVerified: true,
-      role: "admin",
-    },
-    {
-      id: cashierId,
-      name: "Kasir Utama",
-      email: "kasir@bengkel.com",
-      emailVerified: true,
-      role: "cashier",
-    },
-  ]);
-
-  // Create accounts for credential login
-  const adminPw = await bcrypt.hash("admin123", 10);
-  const cashierPw = await bcrypt.hash("kasir123", 10);
-
-  await db.insert(account).values([
-    {
-      id: createId(),
-      accountId: adminId,
-      providerId: "credential",
-      userId: adminId,
-      password: adminPw,
-    },
-    {
-      id: createId(),
-      accountId: cashierId,
-      providerId: "credential",
-      userId: cashierId,
-      password: cashierPw,
-    },
-  ]);
-
   // ─── Customers ─────────────────────────────────────────────────────────────
   console.log("👥 Creating customers...");
   const customersData = [
