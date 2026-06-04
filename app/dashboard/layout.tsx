@@ -20,14 +20,12 @@ export default async function DashboardLayout({
     <div className="min-h-screen bg-background">
       <Sidebar
         userName={session.user.name}
-        userRole={session.user.role as string || "cashier"}
+        userRole={(session.user.role as string) || "cashier"}
         userEmail={session.user.email}
       />
       <div className="lg:pl-60 flex flex-col min-h-screen">
-        <HeaderBar title="BengkelPro" />
-        <main className="flex-1 p-4 lg:p-6 animate-in">
-          {children}
-        </main>
+        <HeaderBar title="Spart" />
+        <main className="flex-1 p-4 lg:p-6 animate-in">{children}</main>
       </div>
     </div>
   );

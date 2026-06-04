@@ -78,7 +78,7 @@ export function XenditPaymentButton({
   };
 
   const buildPaymentMessage = (link: string) =>
-    `Halo Bapak/Ibu *${customerName}*, berikut adalah tagihan servis kendaraan *${plateNumber}* dari *BengkelPro*.\n\n` +
+    `Halo Bapak/Ibu *${customerName}*, berikut adalah tagihan servis kendaraan *${plateNumber}* dari *Spart*.\n\n` +
     `📋 No. Invoice: *${invoiceNumber}*\n` +
     `💰 Total Tagihan: *${formatCurrency(amount)}*\n\n` +
     `Silahkan lakukan pembayaran melalui link berikut:\n${link}\n\n` +

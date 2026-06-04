@@ -16,26 +16,26 @@ export async function GET(request: Request) {
         email: user.email,
       })
       .from(user)
-      .where(inArray(user.email, ["admin@bengkel.com", "kasir@bengkel.com"]));
+      .where(inArray(user.email, ["admin@workshop.com", "kasir@workshop.com"]));
 
     const existingEmails = new Set(existingUsers.map((u) => u.email));
 
-    if (!existingEmails.has("admin@bengkel.com")) {
+    if (!existingEmails.has("admin@workshop.com")) {
       await auth.api.signUpEmail({
         body: {
-          name: "Admin BengkelPro",
-          email: "admin@bengkel.com",
+          name: "Admin Spart",
+          email: "admin@workshop.com",
           password: "admin123",
           role: "admin",
         },
       });
     }
 
-    if (!existingEmails.has("kasir@bengkel.com")) {
+    if (!existingEmails.has("kasir@workshop.com")) {
       await auth.api.signUpEmail({
         body: {
           name: "Kasir Utama",
-          email: "kasir@bengkel.com",
+          email: "kasir@workshop.com",
           password: "kasir123",
           role: "cashier",
         },

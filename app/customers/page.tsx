@@ -12,7 +12,13 @@ interface PageProps {
   searchParams: Promise<{ page?: string; search?: string }>;
 }
 
-async function CustomerList({ page, search }: { page: number; search: string }) {
+async function CustomerList({
+  page,
+  search,
+}: {
+  page: number;
+  search: string;
+}) {
   const data = await getCustomers(page, 10, search);
   return <CustomerTable data={data} search={search} />;
 }
@@ -27,7 +33,7 @@ export default async function CustomersPage({ searchParams }: PageProps) {
       <div className="flex items-center justify-between">
         <div className="page-header mb-0">
           <h1 className="page-title">Pelanggan</h1>
-          <p className="page-subtitle">Kelola data pelanggan bengkel</p>
+          <p className="page-subtitle">Kelola data pelanggan workshop</p>
         </div>
         <AddCustomerButton />
       </div>

@@ -8,17 +8,26 @@ const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: {
-    default: "BengkelPro – Workshop Management System",
-    template: "%s | BengkelPro",
+    default: "Spart – Workshop Management System",
+    template: "%s | Spart",
   },
-  description: "Sistem manajemen bengkel modern dan efisien",
+  description: "Sistem manajemen workshop modern dan efisien",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html lang="id" suppressHydrationWarning>
       <body className={inter.className}>
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem
+          disableTransitionOnChange
+        >
           {children}
           <Toaster position="top-right" richColors closeButton />
         </ThemeProvider>

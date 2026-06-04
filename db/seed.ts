@@ -13,7 +13,6 @@ import {
   account,
 } from "./schema";
 import { createId } from "@paralleldrive/cuid2";
-import bcrypt from "bcryptjs";
 
 async function seed() {
   console.log("🌱 Seeding database...");
@@ -464,8 +463,8 @@ async function seed() {
 
   console.log("\n✅ Seed completed successfully!");
   console.log("\n🔑 Demo credentials:");
-  console.log("   Admin:  admin@bengkel.com / admin123");
-  console.log("   Kasir:  kasir@bengkel.com / kasir123");
+  console.log("   Admin:  admin@workshop.com / admin123");
+  console.log("   Kasir:  kasir@workshop.com / kasir123");
   process.exit(0);
 }
 

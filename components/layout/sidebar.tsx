@@ -157,7 +157,7 @@ export function Sidebar({ userName, userRole, userEmail }: SidebarProps) {
 
         <div className="min-w-0">
           <p className="text-sm font-bold text-sidebar-foreground truncate">
-            BengkelPro
+            Spart
           </p>
           <p className="text-xs text-sidebar-foreground/50 truncate">
             Workshop System

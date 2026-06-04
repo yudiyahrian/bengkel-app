@@ -3,7 +3,11 @@ import { getServerSession } from "@/lib/auth-server";
 import { Sidebar } from "@/components/layout/sidebar";
 import { HeaderBar } from "@/components/layout/header-bar";
 
-export default async function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const session = await getServerSession();
   if (!session) redirect("/login");
 
@@ -15,7 +19,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         userEmail={session.user.email}
       />
       <div className="lg:pl-60 flex flex-col min-h-screen">
-        <HeaderBar title="BengkelPro" />
+        <HeaderBar title="Spart" />
         <main className="flex-1 p-4 lg:p-6 animate-in">{children}</main>
       </div>
     </div>

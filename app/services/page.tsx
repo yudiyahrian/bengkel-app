@@ -27,7 +27,7 @@ export default async function ServicesPage({ searchParams }: PageProps) {
       <div className="flex items-center justify-between">
         <div className="page-header mb-0">
           <h1 className="page-title">Layanan & Jasa</h1>
-          <p className="page-subtitle">Kelola daftar layanan servis bengkel</p>
+          <p className="page-subtitle">Kelola daftar layanan servis workshop</p>
         </div>
         <AddServiceButton />
       </div>

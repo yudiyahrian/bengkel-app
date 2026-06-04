@@ -100,7 +100,7 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
     // Header
     doc.setFontSize(20);
     doc.setFont("helvetica", "bold");
-    doc.text("BENGKELPRO", 14, 20);
+    doc.text("Spart", 14, 20);
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(100);
@@ -231,7 +231,7 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
     doc.setTextColor(150);
     doc.setFontSize(8);
     doc.text(
-      "Terima kasih telah mempercayakan kendaraan Anda kepada BengkelPro",
+      "Terima kasih telah mempercayakan kendaraan Anda kepada Spart",
       pageWidth / 2,
       285,
       { align: "center" },

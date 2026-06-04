@@ -58,7 +58,7 @@ export function LoginForm() {
           id="email"
           type="email"
           {...register("email")}
-          placeholder="admin@bengkel.com"
+          placeholder="admin@workshop.com"
           autoComplete="email"
         />
         {errors.email && (
@@ -106,8 +106,8 @@ export function LoginForm() {
 
       <div className="bg-muted/50 rounded-lg p-3 text-xs text-muted-foreground space-y-1">
         <p className="font-medium">Demo akun:</p>
-        <p>Admin: admin@bengkel.com / admin123</p>
-        <p>Kasir: kasir@bengkel.com / kasir123</p>
+        <p>Admin: admin@workshop.com / admin123</p>
+        <p>Kasir: kasir@workshop.com / kasir123</p>
       </div>
     </form>
   );

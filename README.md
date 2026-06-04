@@ -1,6 +1,6 @@
-# 🔧 BengkelPro – Workshop Management System
+# 🔧 Spart – Workshop Management System
 
-A production-ready, modern SaaS workshop (bengkel) management system built with Next.js 15, TypeScript, MySQL, and Drizzle ORM.
+A production-ready, modern SaaS workshop management system built with Next.js 15, TypeScript, MySQL, and Drizzle ORM.
 
 ---
 
@@ -104,8 +104,8 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000)
 
 **Demo Credentials:**
-- Admin: `admin@bengkel.com` / `admin123`
-- Kasir: `kasir@bengkel.com` / `kasir123`
+- Admin: `admin@workshop.com` / `admin123`
+- Kasir: `kasir@workshop.com` / `kasir123`
 
 ---
 

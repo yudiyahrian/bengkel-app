@@ -1,5 +1,9 @@
 import { Suspense } from "react";
-import { getDashboardStats, getRevenueChartData, getRecentInvoices } from "@/actions/invoices";
+import {
+  getDashboardStats,
+  getRevenueChartData,
+  getRecentInvoices,
+} from "@/actions/invoices";
 import { getOverdueReminders, getUpcomingReminders } from "@/actions/reminders";
 import { getLowStockProducts } from "@/actions/products";
 import { DashboardStats } from "@/features/dashboard/dashboard-stats";
@@ -24,19 +28,23 @@ async function ChartSection() {
 }
 
 async function RecentSection() {
-  const [invoices, overdueReminders, upcomingReminders, lowStock] = await Promise.all([
-    getRecentInvoices(5),
-    getOverdueReminders(),
-    getUpcomingReminders(7),
-    getLowStockProducts(),
-  ]);
+  const [invoices, overdueReminders, upcomingReminders, lowStock] =
+    await Promise.all([
+      getRecentInvoices(5),
+      getOverdueReminders(),
+      getUpcomingReminders(7),
+      getLowStockProducts(),
+    ]);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div className="lg:col-span-2">
         <RecentInvoices invoices={invoices as never} />
       </div>
       <div className="space-y-4">
-        <ReminderWidget overdue={overdueReminders as never} upcoming={upcomingReminders as never} />
+        <ReminderWidget
+          overdue={overdueReminders as never}
+          upcoming={upcomingReminders as never}
+        />
         <LowStockWidget products={lowStock as never} />
       </div>
     </div>
@@ -48,14 +56,20 @@ export default function DashboardPage() {
     <div className="space-y-5">
       <div className="page-header">
         <h1 className="page-title">Dashboard</h1>
-        <p className="page-subtitle">Selamat datang di BengkelPro – ringkasan operasional hari ini</p>
+        <p className="page-subtitle">
+          Selamat datang di Spart – ringkasan operasional hari ini
+        </p>
       </div>
 
-      <Suspense fallback={
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {Array.from({ length: 7 }).map((_, i) => <StatCardSkeleton key={i} />)}
-        </div>
-      }>
+      <Suspense
+        fallback={
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <StatCardSkeleton key={i} />
+            ))}
+          </div>
+        }
+      >
         <StatsSection />
       </Suspense>
 

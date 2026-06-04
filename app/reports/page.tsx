@@ -21,7 +21,7 @@ export default function ReportsPage() {
     <div className="space-y-5">
       <div className="page-header">
         <h1 className="page-title">Laporan & Analitik</h1>
-        <p className="page-subtitle">Ringkasan kinerja keuangan bengkel</p>
+        <p className="page-subtitle">Ringkasan kinerja keuangan workshop</p>
       </div>
       <Suspense fallback={<ChartSkeleton />}>
         <ReportsData />

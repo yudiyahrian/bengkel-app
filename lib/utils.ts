@@ -17,7 +17,10 @@ export function formatCurrency(amount: number | string): string {
   }).format(num || 0);
 }
 
-export function formatDate(date: Date | string | null, fmt = "dd MMM yyyy"): string {
+export function formatDate(
+  date: Date | string | null,
+  fmt = "dd MMM yyyy",
+): string {
   if (!date) return "-";
   return format(new Date(date), fmt, { locale: localeId });
 }
@@ -41,8 +44,8 @@ export function generateWhatsAppLink(phone: string, message: string): string {
   const normalizedPhone = cleanPhone.startsWith("0")
     ? "62" + cleanPhone.slice(1)
     : cleanPhone.startsWith("62")
-    ? cleanPhone
-    : "62" + cleanPhone;
+      ? cleanPhone
+      : "62" + cleanPhone;
   return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
 }
 
@@ -54,9 +57,9 @@ export function generateReminderMessage(
     invoiceNumber?: string;
     amount?: number;
     workshopName?: string;
-  }
+  },
 ): string {
-  const workshop = data.workshopName || "BengkelPro";
+  const workshop = data.workshopName || "Spart";
 
   switch (type) {
     case "oil_change":
@@ -79,43 +82,56 @@ export function generateReminderMessage(
 export function calculateProfit(
   sellingPrice: number | string,
   costPrice: number | string,
-  quantity: number = 1
+  quantity: number = 1,
 ): number {
-  const sp = typeof sellingPrice === "string" ? parseFloat(sellingPrice) : sellingPrice;
+  const sp =
+    typeof sellingPrice === "string" ? parseFloat(sellingPrice) : sellingPrice;
   const cp = typeof costPrice === "string" ? parseFloat(costPrice) : costPrice;
   return (sp - cp) * quantity;
 }
 
 export function getPaymentStatusColor(status: string): string {
   switch (status) {
-    case "paid": return "bg-emerald-500/10 text-emerald-600 border-emerald-200";
-    case "dp":   return "bg-amber-500/10 text-amber-600 border-amber-200";
-    default:     return "bg-red-500/10 text-red-600 border-red-200";
+    case "paid":
+      return "bg-emerald-500/10 text-emerald-600 border-emerald-200";
+    case "dp":
+      return "bg-amber-500/10 text-amber-600 border-amber-200";
+    default:
+      return "bg-red-500/10 text-red-600 border-red-200";
   }
 }
 
 export function getPaymentStatusLabel(status: string): string {
   switch (status) {
-    case "paid":   return "Lunas";
-    case "dp":     return "DP";
-    case "unpaid": return "Belum Bayar";
-    default:       return status;
+    case "paid":
+      return "Lunas";
+    case "dp":
+      return "DP";
+    case "unpaid":
+      return "Belum Bayar";
+    default:
+      return status;
   }
 }
 
 export function getReminderTypeLabel(type: string): string {
   switch (type) {
-    case "oil_change":       return "Ganti Oli";
-    case "periodic_service": return "Servis Berkala";
-    case "unpaid_invoice":   return "Tagihan Belum Bayar";
-    case "custom":           return "Kustom";
-    default:                 return type;
+    case "oil_change":
+      return "Ganti Oli";
+    case "periodic_service":
+      return "Servis Berkala";
+    case "unpaid_invoice":
+      return "Tagihan Belum Bayar";
+    case "custom":
+      return "Kustom";
+    default:
+      return type;
   }
 }
 
 export function debounce<T extends (...args: unknown[]) => unknown>(
   fn: T,
-  delay: number
+  delay: number,
 ): (...args: Parameters<T>) => void {
   let timer: ReturnType<typeof setTimeout>;
   return (...args: Parameters<T>) => {
