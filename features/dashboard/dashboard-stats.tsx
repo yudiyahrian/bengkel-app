@@ -8,9 +8,10 @@ interface DashboardStatsProps {
   stats: {
     todayTransactions: number;
     todayRevenue: number;
-    todayProfit: number;
+    /** Empty for a cashier */
+    todayProfit: number | null;
     monthlyRevenue: number;
-    monthlyProfit: number;
+    monthlyProfit: number | null;
     unpaidInvoices: number;
     monthlyTransactions: number;
   };
@@ -33,7 +34,7 @@ export function DashboardStats({ stats }: DashboardStatsProps) {
       color: "text-emerald-500",
       bg: "bg-emerald-500/10",
     },
-    {
+    stats.todayProfit !== null && {
       label: "Profit Hari Ini",
       value: formatCurrency(stats.todayProfit),
       icon: TrendingUp,
@@ -48,7 +49,7 @@ export function DashboardStats({ stats }: DashboardStatsProps) {
       bg: "bg-cyan-500/10",
       sub: `${stats.monthlyTransactions} transaksi`,
     },
-    {
+    stats.monthlyProfit !== null && {
       label: "Profit Bulan Ini",
       value: formatCurrency(stats.monthlyProfit),
       icon: TrendingUp,
@@ -64,10 +65,12 @@ export function DashboardStats({ stats }: DashboardStatsProps) {
       urgent: stats.unpaidInvoices > 0,
       suffix: "invoice",
     },
-  ];
+  ].filter((card) => card !== false);
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+    <div
+      className={`grid grid-cols-2 gap-3 ${cards.length > 4 ? "sm:grid-cols-3 xl:grid-cols-6" : "xl:grid-cols-4"}`}
+    >
       {cards.map((card) => (
         <div key={card.label} className={`stat-card ${card.urgent ? "border-red-200 dark:border-red-900/50" : ""}`}>
           <div className="flex items-start justify-between gap-2 mb-3">

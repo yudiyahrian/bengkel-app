@@ -230,9 +230,6 @@ export function ReminderList({ reminders }: ReminderListProps) {
                             <XenditPaymentButton
                               invoiceId={reminder.invoice.id}
                               invoiceNumber={reminder.invoice.invoiceNumber}
-                              amount={parseFloat(
-                                reminder.invoice.remainingAmount,
-                              )}
                               customerName={reminder.customer?.fullName || ""}
                               customerPhone={
                                 reminder.customer?.phoneNumber || ""

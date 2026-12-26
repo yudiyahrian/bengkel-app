@@ -26,8 +26,13 @@ const lines = input[Symbol.asyncIterator]();
 /** Asks until the answer fits. A secret answer is not shown while it is typed. */
 async function ask<T>(question: string, schema: z.ZodType<T>, secret = false) {
   for (;;) {
-    input.setPrompt(question);
-    input.prompt();
+    if (process.stdin.isTTY) {
+      input.setPrompt(question);
+      input.prompt();
+    } else {
+      // Input from a file is already closed here, while its lines still wait
+      process.stdout.write(question);
+    }
     hidden = secret;
     const line = await lines.next();
     hidden = false;

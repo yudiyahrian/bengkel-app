@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getInvoiceById } from "@/actions/invoices";
-import { formatCurrency, formatDateTime, getPaymentStatusLabel } from "@/lib/utils";
+import { isAdmin, requireAuth } from "@/lib/auth-server";
+import { formatCurrency, formatDateTime, getPaymentStatusLabel, invoiceProfit } from "@/lib/utils";
 import { ArrowLeft, Car, User, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -23,16 +24,14 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
   const invoice = await getInvoiceById(id);
   if (!invoice) notFound();
 
-  const profit = invoice.items?.reduce(
-    (s, item) =>
-      s + (parseFloat(item.price) - parseFloat(item.costPrice)) * item.quantity,
-    0
-  ) || 0;
+  const admin = isAdmin(await requireAuth());
+  const profit = invoiceProfit(invoice);
+  const overpaid = parseFloat(invoice.paidAmount) - parseFloat(invoice.total);
 
   return (
     <div className="space-y-5 max-w-4xl" id="invoice-print">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" asChild className="h-8 w-8">
             <Link href="/invoices"><ArrowLeft className="w-4 h-4" /></Link>
@@ -114,29 +113,31 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
         <div className="px-5 py-3 border-b border-border bg-muted/50">
           <h3 className="font-semibold text-sm">Item & Layanan</h3>
         </div>
-        <table className="w-full">
-          <thead className="border-b border-border">
-            <tr>
-              <th className="px-5 py-2.5 text-left text-xs font-semibold text-muted-foreground">Item</th>
-              <th className="px-5 py-2.5 text-center text-xs font-semibold text-muted-foreground">Qty</th>
-              <th className="px-5 py-2.5 text-right text-xs font-semibold text-muted-foreground">Harga</th>
-              <th className="px-5 py-2.5 text-right text-xs font-semibold text-muted-foreground">Total</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {invoice.items?.map((item) => (
-              <tr key={item.id} className="hover:bg-muted/30">
-                <td className="px-5 py-3">
-                  <p className="text-sm font-medium">{item.itemName}</p>
-                  <p className="text-xs text-muted-foreground capitalize">{item.itemType}</p>
-                </td>
-                <td className="px-5 py-3 text-center text-sm">{item.quantity}</td>
-                <td className="px-5 py-3 text-right text-sm">{formatCurrency(item.price)}</td>
-                <td className="px-5 py-3 text-right text-sm font-semibold">{formatCurrency(item.total)}</td>
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="border-b border-border">
+              <tr>
+                <th className="px-3 sm:px-5 py-2.5 text-left text-xs font-semibold text-muted-foreground">Item</th>
+                <th className="px-3 sm:px-5 py-2.5 text-center text-xs font-semibold text-muted-foreground">Qty</th>
+                <th className="px-3 sm:px-5 py-2.5 text-right text-xs font-semibold text-muted-foreground">Harga</th>
+                <th className="px-3 sm:px-5 py-2.5 text-right text-xs font-semibold text-muted-foreground">Total</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {invoice.items?.map((item) => (
+                <tr key={item.id} className="hover:bg-muted/30">
+                  <td className="px-3 sm:px-5 py-3">
+                    <p className="text-sm font-medium">{item.itemName}</p>
+                    <p className="text-xs text-muted-foreground capitalize">{item.itemType}</p>
+                  </td>
+                  <td className="px-3 sm:px-5 py-3 text-center text-sm">{item.quantity}</td>
+                  <td className="px-3 sm:px-5 py-3 text-right text-sm">{formatCurrency(item.price)}</td>
+                  <td className="px-3 sm:px-5 py-3 text-right text-sm font-semibold">{formatCurrency(item.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         {/* Summary */}
         <div className="border-t border-border px-5 py-4">
@@ -174,25 +175,39 @@ export default async function InvoiceDetailPage({ params }: PageProps) {
                       <span>{formatCurrency(invoice.remainingAmount)}</span>
                     </div>
                   )}
+                  {overpaid >= 1 && (
+                    <div className="flex justify-between text-sm text-red-600 font-semibold">
+                      <span>Kelebihan bayar</span>
+                      <span>{formatCurrency(overpaid)}</span>
+                    </div>
+                  )}
                 </>
               )}
+              {invoice.onlinePayments?.map((payment) => (
+                <div key={payment.id} className="flex justify-between gap-4 text-xs text-muted-foreground">
+                  <span>Dibayar online {formatDateTime(payment.paidAt)}</span>
+                  <span className="whitespace-nowrap">{formatCurrency(payment.paidAmount ?? payment.amount)}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Profit summary (admin only hint) */}
-      <div className="bg-emerald-500/5 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs text-muted-foreground">Estimasi Profit Invoice Ini</p>
-            <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(profit)}</p>
-          </div>
-          <div className="text-right text-xs text-muted-foreground">
-            <p>Margin: {parseFloat(invoice.total) > 0 ? ((profit / parseFloat(invoice.total)) * 100).toFixed(1) : 0}%</p>
+      {/* Profit summary (admin only) */}
+      {admin && (
+        <div className="bg-emerald-500/5 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground">Estimasi Profit Invoice Ini</p>
+              <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(profit)}</p>
+            </div>
+            <div className="text-right text-xs text-muted-foreground">
+              <p>Margin: {parseFloat(invoice.total) > 0 ? ((profit / parseFloat(invoice.total)) * 100).toFixed(1) : 0}%</p>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

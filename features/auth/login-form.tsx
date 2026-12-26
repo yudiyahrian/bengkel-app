@@ -36,7 +36,11 @@ export function LoginForm({ showDemo }: { showDemo: boolean }) {
       });
 
       if (result.error) {
-        toast.error("Email atau password salah");
+        toast.error(
+          result.error.status === 429
+            ? "Terlalu banyak percobaan. Tunggu 10 detik, lalu coba lagi."
+            : "Email atau password salah",
+        );
         return;
       }
 
@@ -51,7 +55,13 @@ export function LoginForm({ showDemo }: { showDemo: boolean }) {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      // Before the JavaScript is loaded, the browser sends the form by itself.
+      // Without this the password would then stand in the address.
+      method="post"
+      className="space-y-4"
+    >
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
         <Input

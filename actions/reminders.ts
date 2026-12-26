@@ -6,6 +6,7 @@ import { eq, desc, and, lte, gte } from "drizzle-orm";
 import { estimationSchema, reminderSchema } from "@/schemas";
 import type { EstimationFormData, ReminderFormData } from "@/schemas";
 import { requireAuth } from "@/lib/auth-server";
+import { errorMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import type { ApiResponse } from "@/types";
 
@@ -36,7 +37,7 @@ export async function createEstimation(data: EstimationFormData): Promise<ApiRes
     revalidatePath(`/vehicles/${validated.vehicleId}`);
     return { success: true, message: "Estimasi berhasil ditambahkan" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal menambahkan estimasi" };
+    return { success: false, error: errorMessage(error, "Gagal menambahkan estimasi") };
   }
 }
 
@@ -157,7 +158,7 @@ export async function createReminder(data: ReminderFormData): Promise<ApiRespons
     revalidatePath("/dashboard");
     return { success: true, message: "Pengingat berhasil dibuat" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal membuat pengingat" };
+    return { success: false, error: errorMessage(error, "Gagal membuat pengingat") };
   }
 }
 
@@ -196,6 +197,8 @@ export async function autoCreateServiceReminder(
   vehicleId: string,
   type: "oil_change" | "periodic_service"
 ) {
+  await requireAuth();
+
   const reminderDate = new Date();
   // 6 months from now
   reminderDate.setMonth(reminderDate.getMonth() + 6);

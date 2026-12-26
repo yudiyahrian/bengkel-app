@@ -2,10 +2,11 @@
 
 import { db } from "@/db";
 import { products, services, stockMovements } from "@/db/schema";
-import { eq, like, or, desc, count, lte, sql } from "drizzle-orm";
+import { eq, like, desc, count, lte, sql } from "drizzle-orm";
 import { productSchema, serviceSchema, stockAdjustmentSchema } from "@/schemas";
 import type { ProductFormData, ServiceFormData, StockAdjustmentFormData } from "@/schemas";
-import { requireAuth } from "@/lib/auth-server";
+import { ADMIN_ONLY, isAdmin, requireAdmin, requireAuth } from "@/lib/auth-server";
+import { UserError, errorMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import type { ApiResponse, PaginatedResponse, Product, Service } from "@/types";
 
@@ -14,7 +15,7 @@ import type { ApiResponse, PaginatedResponse, Product, Service } from "@/types";
 export async function getProducts(
   page = 1, pageSize = 10, search = "", category = ""
 ): Promise<PaginatedResponse<Product>> {
-  await requireAuth();
+  await requireAdmin();
 
   const offset = (page - 1) * pageSize;
   const conditions = [];
@@ -39,27 +40,32 @@ export async function getProducts(
   return { data: data as Product[], total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
 }
 
+/** For everybody who makes invoices, so without the cost prices */
 export async function getAllProducts() {
   await requireAuth();
-  return db.query.products.findMany({ orderBy: [products.name] });
+  return db.query.products.findMany({
+    columns: { costPrice: false },
+    orderBy: [products.name],
+  });
 }
 
 export async function getLowStockProducts() {
   await requireAuth();
   return db.query.products.findMany({
+    columns: { costPrice: false },
     where: lte(products.stock, products.minimumStock),
     orderBy: [products.stock],
   });
 }
 
 export async function getProductById(id: string): Promise<Product | null> {
-  await requireAuth();
+  await requireAdmin();
   const product = await db.query.products.findFirst({ where: eq(products.id, id) });
   return product as Product | null;
 }
 
 export async function createProduct(data: ProductFormData): Promise<ApiResponse<Product>> {
-  await requireAuth();
+  if (!isAdmin(await requireAuth())) return ADMIN_ONLY;
 
   try {
     const validated = productSchema.parse(data);
@@ -76,12 +82,12 @@ export async function createProduct(data: ProductFormData): Promise<ApiResponse<
     revalidatePath("/products");
     return { success: true, message: "Produk berhasil ditambahkan" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal menambahkan produk" };
+    return { success: false, error: errorMessage(error, "Gagal menambahkan produk") };
   }
 }
 
 export async function updateProduct(id: string, data: ProductFormData): Promise<ApiResponse> {
-  await requireAuth();
+  if (!isAdmin(await requireAuth())) return ADMIN_ONLY;
 
   try {
     const validated = productSchema.parse(data);
@@ -90,7 +96,7 @@ export async function updateProduct(id: string, data: ProductFormData): Promise<
       category: validated.category || null,
       costPrice: validated.costPrice.toString(),
       sellingPrice: validated.sellingPrice.toString(),
-      stock: validated.stock,
+      // Not the stock: the form may be older than the last sale. See adjustStock.
       minimumStock: validated.minimumStock,
       unit: validated.unit,
       updatedAt: new Date(),
@@ -99,40 +105,51 @@ export async function updateProduct(id: string, data: ProductFormData): Promise<
     revalidatePath("/products");
     return { success: true, message: "Produk berhasil diperbarui" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal memperbarui produk" };
+    return { success: false, error: errorMessage(error, "Gagal memperbarui produk") };
   }
 }
 
 export async function deleteProduct(id: string): Promise<ApiResponse> {
-  await requireAuth();
+  if (!isAdmin(await requireAuth())) return ADMIN_ONLY;
 
   try {
     await db.delete(products).where(eq(products.id, id));
     revalidatePath("/products");
     return { success: true, message: "Produk berhasil dihapus" };
   } catch (error) {
-    return { success: false, error: "Gagal menghapus produk" };
+    return {
+      success: false,
+      error: errorMessage(
+        error,
+        "Gagal menghapus produk",
+        "Produk ini sudah punya riwayat stok atau invoice, jadi tidak bisa dihapus",
+      ),
+    };
   }
 }
 
 export async function adjustStock(data: StockAdjustmentFormData): Promise<ApiResponse> {
-  await requireAuth();
+  if (!isAdmin(await requireAuth())) return ADMIN_ONLY;
 
   try {
     const validated = stockAdjustmentSchema.parse(data);
-    const product = await db.query.products.findFirst({
-      where: eq(products.id, validated.productId),
-    });
-    if (!product) return { success: false, error: "Produk tidak ditemukan" };
-
-    let newStock = product.stock;
-    if (validated.movementType === "in") newStock += validated.quantity;
-    else if (validated.movementType === "out") newStock -= validated.quantity;
-    else newStock = validated.quantity;
-
-    if (newStock < 0) return { success: false, error: "Stok tidak mencukupi" };
 
     await db.transaction(async (tx) => {
+      // Locked, so that a sale at the same moment is not lost
+      const [product] = await tx
+        .select()
+        .from(products)
+        .where(eq(products.id, validated.productId))
+        .for("update");
+      if (!product) throw new UserError("Produk tidak ditemukan");
+
+      let newStock = product.stock;
+      if (validated.movementType === "in") newStock += validated.quantity;
+      else if (validated.movementType === "out") newStock -= validated.quantity;
+      else newStock = validated.quantity;
+
+      if (newStock < 0) throw new UserError("Stok tidak mencukupi");
+
       await tx.update(products)
         .set({ stock: newStock, updatedAt: new Date() })
         .where(eq(products.id, validated.productId));
@@ -150,7 +167,7 @@ export async function adjustStock(data: StockAdjustmentFormData): Promise<ApiRes
     revalidatePath("/products");
     return { success: true, message: "Stok berhasil disesuaikan" };
   } catch (error) {
-    return { success: false, error: "Gagal menyesuaikan stok" };
+    return { success: false, error: errorMessage(error, "Gagal menyesuaikan stok") };
   }
 }
 
@@ -168,7 +185,7 @@ export async function getProductCategories(): Promise<string[]> {
 export async function getServices(
   page = 1, pageSize = 10, search = ""
 ): Promise<PaginatedResponse<Service>> {
-  await requireAuth();
+  await requireAdmin();
 
   const offset = (page - 1) * pageSize;
   const whereClause = search ? like(services.name, `%${search}%`) : undefined;
@@ -193,7 +210,7 @@ export async function getAllServices() {
 }
 
 export async function createService(data: ServiceFormData): Promise<ApiResponse<Service>> {
-  await requireAuth();
+  if (!isAdmin(await requireAuth())) return ADMIN_ONLY;
 
   try {
     const validated = serviceSchema.parse(data);
@@ -207,12 +224,12 @@ export async function createService(data: ServiceFormData): Promise<ApiResponse<
     revalidatePath("/services");
     return { success: true, message: "Servis berhasil ditambahkan" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal menambahkan servis" };
+    return { success: false, error: errorMessage(error, "Gagal menambahkan servis") };
   }
 }
 
 export async function updateService(id: string, data: ServiceFormData): Promise<ApiResponse> {
-  await requireAuth();
+  if (!isAdmin(await requireAuth())) return ADMIN_ONLY;
 
   try {
     const validated = serviceSchema.parse(data);
@@ -227,18 +244,25 @@ export async function updateService(id: string, data: ServiceFormData): Promise<
     revalidatePath("/services");
     return { success: true, message: "Servis berhasil diperbarui" };
   } catch (error) {
-    return { success: false, error: "Gagal memperbarui servis" };
+    return { success: false, error: errorMessage(error, "Gagal memperbarui servis") };
   }
 }
 
 export async function deleteService(id: string): Promise<ApiResponse> {
-  await requireAuth();
+  if (!isAdmin(await requireAuth())) return ADMIN_ONLY;
 
   try {
     await db.delete(services).where(eq(services.id, id));
     revalidatePath("/services");
     return { success: true, message: "Servis berhasil dihapus" };
   } catch (error) {
-    return { success: false, error: "Gagal menghapus servis" };
+    return {
+      success: false,
+      error: errorMessage(
+        error,
+        "Gagal menghapus servis",
+        "Servis ini ada di invoice, jadi tidak bisa dihapus",
+      ),
+    };
   }
 }

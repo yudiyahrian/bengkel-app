@@ -108,13 +108,13 @@ export function StockAdjustDialog({ product, open, onOpenChange }: StockAdjustDi
             <Input
               type="number"
               {...register("quantity", { valueAsNumber: true })}
-              min={1}
+              min={movementType === "adjustment" ? 0 : 1}
               placeholder="1"
             />
             {errors.quantity && <p className="text-xs text-destructive">{errors.quantity.message}</p>}
           </div>
 
-          {quantity > 0 && (
+          {(quantity > 0 || movementType === "adjustment") && (
             <div className={`rounded-lg p-2.5 text-sm flex justify-between ${newStock < 0 ? "bg-red-500/10" : "bg-muted/50"}`}>
               <span className="text-muted-foreground">Stok setelah penyesuaian:</span>
               <span className={`font-semibold ${newStock < 0 ? "text-red-600" : "text-foreground"}`}>

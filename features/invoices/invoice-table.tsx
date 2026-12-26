@@ -25,20 +25,24 @@ interface InvoiceTableProps {
   data: PaginatedResponse<Invoice>;
   search: string;
   status?: PaymentStatus;
+  canDelete: boolean;
 }
 
-export function InvoiceTable({ data, search: initialSearch, status: initialStatus }: InvoiceTableProps) {
+export function InvoiceTable({ data, search: initialSearch, status: initialStatus, canDelete }: InvoiceTableProps) {
   const router = useRouter();
   const [search, setSearch] = useState(initialSearch);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const handleFilter = (key: string, value: string) => {
-    const params = new URLSearchParams();
-    if (search) params.set("search", search);
-    if (value) params.set(key, value);
-    params.set("page", "1");
-    startTransition(() => router.push(`/invoices?${params.toString()}`));
+  /** Opens the list with one thing changed and everything else as it is */
+  const show = (change: { search?: string; status?: string; page?: string }) => {
+    const params = new URLSearchParams({
+      search,
+      status: initialStatus ?? "",
+      page: "1",
+      ...change,
+    });
+    startTransition(() => router.push(`/invoices?${params}`));
   };
 
   const columns: ColumnDef<Invoice>[] = [
@@ -91,14 +95,16 @@ export function InvoiceTable({ data, search: initialSearch, status: initialStatu
           <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
             <Link href={`/invoices/${row.original.id}`}><Eye className="w-3.5 h-3.5" /></Link>
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-destructive hover:text-destructive"
-            onClick={() => setDeleteId(row.original.id)}
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </Button>
+          {canDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-destructive hover:text-destructive"
+              onClick={() => setDeleteId(row.original.id)}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
+          )}
         </div>
       ),
     },
@@ -124,7 +130,7 @@ export function InvoiceTable({ data, search: initialSearch, status: initialStatu
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
-              handleFilter("search", e.target.value);
+              show({ search: e.target.value });
             }}
             className="pl-9"
           />
@@ -135,7 +141,7 @@ export function InvoiceTable({ data, search: initialSearch, status: initialStatu
               key={f.value}
               variant={initialStatus === f.value || (!initialStatus && !f.value) ? "default" : "outline"}
               size="sm"
-              onClick={() => handleFilter("status", f.value)}
+              onClick={() => show({ status: f.value })}
             >
               {f.label}
             </Button>
@@ -181,12 +187,12 @@ export function InvoiceTable({ data, search: initialSearch, status: initialStatu
         </p>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" disabled={data.page <= 1}
-            onClick={() => router.push(`/invoices?page=${data.page - 1}&search=${search}`)}>
+            onClick={() => show({ page: String(data.page - 1) })}>
             <ChevronLeft className="w-4 h-4" />
           </Button>
           <span className="text-sm text-muted-foreground px-2">{data.page} / {data.totalPages}</span>
           <Button variant="outline" size="sm" disabled={data.page >= data.totalPages}
-            onClick={() => router.push(`/invoices?page=${data.page + 1}&search=${search}`)}>
+            onClick={() => show({ page: String(data.page + 1) })}>
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
@@ -197,7 +203,7 @@ export function InvoiceTable({ data, search: initialSearch, status: initialStatu
         onOpenChange={(open) => !open && setDeleteId(null)}
         onConfirm={handleDelete}
         title="Hapus Invoice"
-        description="Invoice yang dihapus tidak dapat dipulihkan."
+        description="Invoice yang dihapus tidak dapat dipulihkan. Produk di invoice ini kembali ke stok."
       />
     </div>
   );

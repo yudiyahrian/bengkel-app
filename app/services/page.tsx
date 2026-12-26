@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { requireAdminPage } from "@/lib/auth-server";
 import { getServices } from "@/actions/products";
 import { ServiceTable } from "@/features/services/service-table";
 import { AddServiceButton } from "@/features/services/add-service-button";
@@ -18,6 +19,7 @@ async function ServiceList({ page, search }: { page: number; search: string }) {
 }
 
 export default async function ServicesPage({ searchParams }: PageProps) {
+  await requireAdminPage();
   const params = await searchParams;
   const page = parseInt(params.page || "1");
   const search = params.search || "";

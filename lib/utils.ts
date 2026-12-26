@@ -30,6 +30,11 @@ export function formatDateTime(date: Date | string | null): string {
   return format(new Date(date), "dd MMM yyyy, HH:mm", { locale: localeId });
 }
 
+/** The day of a date on the clock of this workshop, for example 2026-12-31 */
+export function dayOf(date: Date): string {
+  return format(date, "yyyy-MM-dd");
+}
+
 export function generateInvoiceNumber(): string {
   const now = new Date();
   const year = now.getFullYear().toString().slice(-2);
@@ -88,6 +93,18 @@ export function calculateProfit(
     typeof sellingPrice === "string" ? parseFloat(sellingPrice) : sellingPrice;
   const cp = typeof costPrice === "string" ? parseFloat(costPrice) : costPrice;
   return (sp - cp) * quantity;
+}
+
+/** What an invoice earns: the items without their cost price, less the discount */
+export function invoiceProfit(invoice: {
+  discount: string;
+  items?: { price: string; costPrice?: string; quantity: number }[];
+}): number {
+  return (invoice.items ?? []).reduce(
+    (sum, item) =>
+      sum + calculateProfit(item.price, item.costPrice ?? 0, item.quantity),
+    -Number(invoice.discount),
+  );
 }
 
 export function getPaymentStatusColor(status: string): string {

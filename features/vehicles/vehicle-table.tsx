@@ -12,15 +12,14 @@ import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 import Link from "next/link";
 import { VehicleDialog } from "./vehicle-dialog";
-import type { Vehicle, Customer, PaginatedResponse } from "@/types";
+import type { Vehicle, PaginatedResponse } from "@/types";
 
 interface VehicleTableProps {
   data: PaginatedResponse<Vehicle>;
   search: string;
-  customers: Customer[];
 }
 
-export function VehicleTable({ data, search: initialSearch, customers }: VehicleTableProps) {
+export function VehicleTable({ data, search: initialSearch }: VehicleTableProps) {
   const router = useRouter();
   const [search, setSearch] = useState(initialSearch);
   const [editVehicle, setEditVehicle] = useState<Vehicle | null>(null);
@@ -176,7 +175,6 @@ export function VehicleTable({ data, search: initialSearch, customers }: Vehicle
       {editVehicle && (
         <VehicleDialog
           vehicle={editVehicle}
-          customers={customers}
           open={!!editVehicle}
           onOpenChange={(o) => !o && setEditVehicle(null)}
         />

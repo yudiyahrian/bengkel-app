@@ -60,17 +60,21 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
   );
   const [saving, setSaving] = useState(false);
 
+  const openPayment = () => {
+    // An online payment may have come in since this page was opened
+    setPaymentStatus(invoice.paymentStatus);
+    setPaidAmount(parseFloat(invoice.paidAmount) || 0);
+    setPaymentOpen(true);
+  };
+
   const handleUpdatePayment = async () => {
-    if (paidAmount <= 0) {
-      toast.error("Jumlah pembayaran harus lebih besar dari 0");
-      return;
-    }
     setSaving(true);
     try {
       const result = await updatePaymentStatus(
         invoice.id,
         paymentStatus,
-        paidAmount,
+        // "Lunas" is always the whole total, the server fills it in
+        paymentStatus === "dp" ? paidAmount : 0,
       );
       if (result.success) {
         toast.success(result.message);
@@ -263,7 +267,6 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
           <XenditPaymentButton
             invoiceId={invoice.id}
             invoiceNumber={invoice.invoiceNumber}
-            amount={parseFloat(invoice.remainingAmount)}
             customerName={invoice.customer?.fullName || ""}
             customerPhone={invoice.customer?.phoneNumber || ""}
             plateNumber={invoice.vehicle?.plateNumber || ""}
@@ -289,7 +292,7 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem onClick={() => setPaymentOpen(true)}>
+            <DropdownMenuItem onClick={openPayment}>
               <CreditCard className="w-4 h-4 mr-2" /> Update Pembayaran
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -338,7 +341,7 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
               </Select>
             </div>
 
-            {(paymentStatus === "dp" || paymentStatus === "paid") && (
+            {paymentStatus === "dp" && (
               <div className="space-y-1.5">
                 <Label>Jumlah Dibayar (Rp)</Label>
                 <Input
@@ -355,14 +358,12 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
                     Jumlah bayar tidak boleh nol.
                   </p>
                 )}
-                {paymentStatus === "dp" && (
-                  <p className="text-xs text-muted-foreground">
-                    Sisa:{" "}
-                    {formatCurrency(
-                      Math.max(0, parseFloat(invoice.total) - paidAmount),
-                    )}
-                  </p>
-                )}
+                <p className="text-xs text-muted-foreground">
+                  Sisa:{" "}
+                  {formatCurrency(
+                    Math.max(0, parseFloat(invoice.total) - paidAmount),
+                  )}
+                </p>
               </div>
             )}
           </div>

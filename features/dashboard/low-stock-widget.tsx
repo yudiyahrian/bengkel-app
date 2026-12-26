@@ -4,9 +4,11 @@ import type { Product } from "@/types";
 
 interface LowStockWidgetProps {
   products: Product[];
+  /** Only an admin can open the product page */
+  canEdit: boolean;
 }
 
-export function LowStockWidget({ products }: LowStockWidgetProps) {
+export function LowStockWidget({ products, canEdit }: LowStockWidgetProps) {
   return (
     <div className="bg-card rounded-xl border border-border">
       <div className="flex items-center justify-between p-4 border-b border-border">
@@ -19,9 +21,11 @@ export function LowStockWidget({ products }: LowStockWidgetProps) {
             </span>
           )}
         </div>
-        <Link href="/products" className="flex items-center gap-1 text-xs text-primary hover:underline font-medium">
-          Produk <ArrowRight className="w-3 h-3" />
-        </Link>
+        {canEdit && (
+          <Link href="/products" className="flex items-center gap-1 text-xs text-primary hover:underline font-medium">
+            Produk <ArrowRight className="w-3 h-3" />
+          </Link>
+        )}
       </div>
 
       {products.length === 0 ? (

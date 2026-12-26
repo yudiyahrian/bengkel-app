@@ -10,9 +10,15 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { createXenditPaymentLink } from "@/actions/xendit";
-import { generateWhatsAppLink } from "@/lib/utils";
-import { formatCurrency } from "@/lib/utils";
+import {
+  createXenditPaymentLink,
+  type XenditPaymentLink,
+} from "@/actions/xendit";
+import {
+  formatCurrency,
+  formatDateTime,
+  generateWhatsAppLink,
+} from "@/lib/utils";
 import {
   CreditCard,
   Copy,
@@ -25,7 +31,6 @@ import {
 interface XenditPaymentButtonProps {
   invoiceId: string;
   invoiceNumber: string;
-  amount: number;
   customerName: string;
   customerPhone: string;
   plateNumber: string;
@@ -38,7 +43,6 @@ interface XenditPaymentButtonProps {
 export function XenditPaymentButton({
   invoiceId,
   invoiceNumber,
-  amount,
   customerName,
   customerPhone,
   plateNumber,
@@ -47,7 +51,9 @@ export function XenditPaymentButton({
   autoWhatsApp = false,
 }: XenditPaymentButtonProps) {
   const [loading, setLoading] = useState(false);
-  const [paymentLink, setPaymentLink] = useState<string | null>(null);
+  const [paymentLink, setPaymentLink] = useState<XenditPaymentLink | null>(
+    null,
+  );
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const handleCreate = async () => {
@@ -58,11 +64,11 @@ export function XenditPaymentButton({
         toast.error(result.error ?? "Gagal membuat link pembayaran");
         return;
       }
-      setPaymentLink(result.data.invoiceUrl);
+      setPaymentLink(result.data);
       setDialogOpen(true);
 
       if (autoWhatsApp) {
-        openWhatsApp(result.data.invoiceUrl);
+        openWhatsApp(result.data);
       }
     } catch {
       toast.error("Terjadi kesalahan. Coba lagi.");
@@ -71,22 +77,22 @@ export function XenditPaymentButton({
     }
   };
 
-  const openWhatsApp = (link: string) => {
+  const openWhatsApp = (link: XenditPaymentLink) => {
     const message = buildPaymentMessage(link);
     const waUrl = generateWhatsAppLink(customerPhone, message);
     window.open(waUrl, "_blank");
   };
 
-  const buildPaymentMessage = (link: string) =>
+  const buildPaymentMessage = (link: XenditPaymentLink) =>
     `Halo Bapak/Ibu *${customerName}*, berikut adalah tagihan servis kendaraan *${plateNumber}* dari *Spart*.\n\n` +
     `📋 No. Invoice: *${invoiceNumber}*\n` +
-    `💰 Total Tagihan: *${formatCurrency(amount)}*\n\n` +
-    `Silahkan lakukan pembayaran melalui link berikut:\n${link}\n\n` +
-    `Link berlaku 3x24 jam. Terima kasih 🙏`;
+    `💰 Total Tagihan: *${formatCurrency(link.amount)}*\n\n` +
+    `Silahkan lakukan pembayaran melalui link berikut:\n${link.invoiceUrl}\n\n` +
+    `Link berlaku sampai ${formatDateTime(link.expiresAt)}. Terima kasih 🙏`;
 
   const handleCopy = () => {
     if (!paymentLink) return;
-    navigator.clipboard.writeText(paymentLink);
+    navigator.clipboard.writeText(paymentLink.invoiceUrl);
     toast.success("Link disalin!");
   };
 
@@ -130,7 +136,7 @@ export function XenditPaymentButton({
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Total Tagihan</span>
                 <span className="font-bold text-primary">
-                  {formatCurrency(amount)}
+                  {formatCurrency(paymentLink?.amount ?? 0)}
                 </span>
               </div>
             </div>
@@ -142,7 +148,7 @@ export function XenditPaymentButton({
               </p>
               <div className="flex items-center gap-2">
                 <div className="flex-1 bg-muted rounded-lg px-3 py-2 text-xs font-mono text-muted-foreground truncate">
-                  {paymentLink}
+                  {paymentLink?.invoiceUrl}
                 </div>
                 <Button
                   size="icon"
@@ -172,7 +178,9 @@ export function XenditPaymentButton({
             <Button
               variant="outline"
               className="flex-1 gap-1.5"
-              onClick={() => paymentLink && window.open(paymentLink, "_blank")}
+              onClick={() =>
+                paymentLink && window.open(paymentLink.invoiceUrl, "_blank")
+              }
             >
               <ExternalLink className="w-3.5 h-3.5" />
               Buka Link

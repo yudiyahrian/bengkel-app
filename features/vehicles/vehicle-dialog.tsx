@@ -5,6 +5,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { vehicleSchema, type VehicleFormData } from "@/schemas";
 import { createVehicle, updateVehicle } from "@/actions/vehicles";
+import { CustomerSelect } from "@/features/customers/customer-select";
 import {
   Dialog,
   DialogContent,
@@ -15,32 +16,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import type { Vehicle, Customer } from "@/types";
+import type { Vehicle } from "@/types";
 import { Loader2, Plus } from "lucide-react";
 
 interface VehicleDialogProps {
   vehicle?: Vehicle | null;
-  customers: Customer[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  defaultCustomerId?: string;
 }
 
 export function VehicleDialog({
   vehicle,
-  customers,
   open,
   onOpenChange,
-  defaultCustomerId,
 }: VehicleDialogProps) {
   const router = useRouter();
   const isEdit = !!vehicle;
@@ -55,7 +45,7 @@ export function VehicleDialog({
   } = useForm<VehicleFormData>({
     resolver: zodResolver(vehicleSchema),
     defaultValues: {
-      customerId: defaultCustomerId || "",
+      customerId: "",
       plateNumber: "",
       brand: "",
       model: "",
@@ -78,7 +68,7 @@ export function VehicleDialog({
       });
     } else {
       reset({
-        customerId: defaultCustomerId || "",
+        customerId: "",
         plateNumber: "",
         brand: "",
         model: "",
@@ -87,7 +77,7 @@ export function VehicleDialog({
         mileage: 0,
       });
     }
-  }, [vehicle, reset, defaultCustomerId]);
+  }, [vehicle, reset]);
 
   const onSubmit = async (data: VehicleFormData) => {
     setLoading(true);
@@ -126,18 +116,11 @@ export function VehicleDialog({
                 name="customerId"
                 control={control}
                 render={({ field }) => (
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Pilih pelanggan..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.fullName} – {c.phoneNumber}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <CustomerSelect
+                    value={field.value}
+                    onChange={field.onChange}
+                    initial={vehicle?.customer}
+                  />
                 )}
               />
               {errors.customerId && (
@@ -228,34 +211,15 @@ export function VehicleDialog({
   );
 }
 
-export function AddVehicleButton({
-  defaultCustomerId,
-}: {
-  defaultCustomerId?: string;
-}) {
+export function AddVehicleButton() {
   const [open, setOpen] = useState(false);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-
-  const handleOpen = async () => {
-    const { getCustomers } = await import("@/actions/customers");
-    const data = await getCustomers(1, 200);
-    setCustomers(data.data);
-    setOpen(true);
-  };
 
   return (
     <>
-      <Button onClick={handleOpen} size="sm">
+      <Button onClick={() => setOpen(true)} size="sm">
         <Plus className="w-4 h-4 mr-1.5" /> Daftarkan Kendaraan
       </Button>
-      {open && (
-        <VehicleDialog
-          customers={customers}
-          open={open}
-          onOpenChange={setOpen}
-          defaultCustomerId={defaultCustomerId}
-        />
-      )}
+      {open && <VehicleDialog open={open} onOpenChange={setOpen} />}
     </>
   );
 }

@@ -1,18 +1,28 @@
 "use server";
 
-import { db } from "@/db";
+import { db, type Transaction } from "@/db";
 import {
   invoices,
   invoiceItems,
+  onlinePayments,
   products,
+  services,
   vehicles,
   stockMovements,
   reminders,
 } from "@/db/schema";
-import { eq, like, or, desc, count, sql, and, gte, lte } from "drizzle-orm";
-import { invoiceSchema, type InvoiceFormData } from "@/schemas";
-import { requireAuth } from "@/lib/auth-server";
-import { generateInvoiceNumber } from "@/lib/utils";
+import { eq, like, desc, count, sum, and, gte, lte, inArray } from "drizzle-orm";
+import { invoiceSchema, paymentSchema, type InvoiceFormData } from "@/schemas";
+import { ADMIN_ONLY, isAdmin, requireAuth } from "@/lib/auth-server";
+import { UserError, errorMessage, isDuplicate } from "@/lib/errors";
+import { chosenPayment } from "@/lib/payment";
+import { closeLinks, closeUnpaidReminders, retireLinks } from "@/lib/xendit";
+import {
+  dayOf,
+  formatCurrency,
+  generateInvoiceNumber,
+  invoiceProfit,
+} from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import type {
   ApiResponse,
@@ -59,7 +69,6 @@ export async function getInvoices(
       with: {
         customer: true,
         vehicle: true,
-        items: true,
       },
     }),
     db.select({ count: count() }).from(invoices).where(whereClause),
@@ -76,15 +85,17 @@ export async function getInvoices(
 }
 
 export async function getInvoiceById(id: string): Promise<Invoice | null> {
-  await requireAuth();
+  const session = await requireAuth();
 
   const invoice = await db.query.invoices.findFirst({
     where: eq(invoices.id, id),
     with: {
       customer: true,
       vehicle: true,
-      items: {
-        with: { product: true, service: true },
+      items: isAdmin(session) ? true : { columns: { costPrice: false } },
+      onlinePayments: {
+        where: eq(onlinePayments.status, "paid"),
+        orderBy: [onlinePayments.paidAt],
       },
     },
   });
@@ -92,90 +103,166 @@ export async function getInvoiceById(id: string): Promise<Invoice | null> {
   return invoice as Invoice | null;
 }
 
+/** Changes the stock of a product and writes it into its history. The product has to be locked before. */
+async function moveStock(
+  tx: Transaction,
+  product: { id: string; stock: number },
+  change: number,
+  notes: string,
+  invoiceId: string | null,
+) {
+  const currentStock = product.stock + change;
+  await tx
+    .update(products)
+    .set({ stock: currentStock, updatedAt: new Date() })
+    .where(eq(products.id, product.id));
+  await tx.insert(stockMovements).values({
+    id: nanoid(),
+    productId: product.id,
+    movementType: change < 0 ? "out" : "in",
+    quantity: Math.abs(change),
+    previousStock: product.stock,
+    currentStock,
+    notes,
+    invoiceId,
+  });
+  product.stock = currentStock;
+}
+
+// Always in the same order, so that two transactions never wait for each other
+const lockProducts = (tx: Transaction, ids: string[]) =>
+  tx
+    .select()
+    .from(products)
+    .where(inArray(products.id, ids))
+    .orderBy(products.id)
+    .for("update");
+
 export async function createInvoice(
   data: InvoiceFormData,
-): Promise<ApiResponse<Invoice>> {
+): Promise<ApiResponse> {
   await requireAuth();
 
   try {
-    const validated = invoiceSchema.parse(data);
-
-    const subtotal = validated.items.reduce((sum, item) => sum + item.total, 0);
-    const discountAmount = validated.discount || 0;
-    const taxAmount = Math.round(
-      (subtotal - discountAmount) * (validated.tax / 100),
-    );
-    const total = subtotal - discountAmount + taxAmount;
-    const remaining = total - (validated.paidAmount || 0);
-
-    const invoiceNumber = generateInvoiceNumber();
-
+    const form = invoiceSchema.parse(data);
     const invoiceId = nanoid();
+    let invoiceNumber = generateInvoiceNumber();
 
     await db.transaction(async (tx) => {
-      await tx.insert(invoices).values({
-        id: invoiceId,
-        invoiceNumber,
-        customerId: validated.customerId,
-        vehicleId: validated.vehicleId,
-        subtotal: subtotal.toString(),
-        discount: discountAmount.toString(),
-        tax: taxAmount.toString(),
-        total: total.toString(),
-        paymentStatus: validated.paymentStatus,
-        paidAmount: (validated.paidAmount || 0).toString(),
-        remainingAmount: remaining.toString(),
-        notes: validated.notes || null,
-        mechanicName: validated.mechanicName || null,
+      const [vehicle] = await tx
+        .select({ id: vehicles.id })
+        .from(vehicles)
+        .where(
+          and(
+            eq(vehicles.id, form.vehicleId),
+            eq(vehicles.customerId, form.customerId),
+          ),
+        )
+        .for("update");
+      if (!vehicle) {
+        throw new UserError("Kendaraan ini bukan milik pelanggan yang dipilih");
+      }
+
+      // Locked until the end: two sales at the same time cannot take the same last piece
+      const stock = await lockProducts(
+        tx,
+        form.items.flatMap((item) => item.productId ?? []),
+      );
+      const offered = await tx
+        .select()
+        .from(services)
+        .where(
+          inArray(
+            services.id,
+            form.items.flatMap((item) => item.serviceId ?? []),
+          ),
+        );
+
+      // The browser only says what, how many and for which price. Names, cost
+      // prices and all sums are worked out here.
+      const lines = form.items.map((item) => {
+        const product = stock.find((p) => p.id === item.productId);
+        const service = offered.find((s) => s.id === item.serviceId);
+        const source = item.itemType === "product" ? product : service;
+        if (!source) {
+          throw new UserError(
+            "Salah satu item sudah tidak ada. Muat ulang halaman ini.",
+          );
+        }
+        const price = Math.round(item.price);
+        return {
+          id: nanoid(),
+          invoiceId,
+          itemType: item.itemType,
+          productId: item.itemType === "product" ? source.id : null,
+          serviceId: item.itemType === "service" ? source.id : null,
+          itemName: source.name,
+          quantity: item.quantity,
+          price: price.toString(),
+          costPrice: "costPrice" in source ? source.costPrice : "0",
+          total: (price * item.quantity).toString(),
+        };
       });
 
-      // Now invoiceId is guaranteed to be correct for the items
-      for (const item of validated.items) {
-        await tx.insert(invoiceItems).values({
-          id: nanoid(), // Ensure item has its own unique ID too
-          invoiceId, // This links it to the invoice above
-          itemType: item.itemType,
-          productId: item.productId || null,
-          serviceId: item.serviceId || null,
-          itemName: item.itemName,
-          quantity: item.quantity,
-          price: item.price.toString(),
-          costPrice: item.costPrice.toString(),
-          total: item.total.toString(),
-        });
+      const subtotal = lines.reduce((sum, line) => sum + Number(line.total), 0);
+      const discount = Math.round(form.discount);
+      if (discount > subtotal) {
+        throw new UserError("Diskon lebih besar dari subtotal");
+      }
+      const tax = Math.round((subtotal - discount) * (form.tax / 100));
+      const total = subtotal - discount + tax;
+      const payment = chosenPayment(
+        total,
+        form.paymentStatus,
+        Math.round(form.paidAmount),
+      );
 
-        // Deduct stock for products
-        if (item.itemType === "product" && item.productId) {
-          const product = await tx.query.products.findFirst({
-            where: eq(products.id, item.productId),
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await tx.insert(invoices).values({
+            id: invoiceId,
+            invoiceNumber,
+            customerId: form.customerId,
+            vehicleId: form.vehicleId,
+            subtotal: subtotal.toString(),
+            discount: discount.toString(),
+            tax: tax.toString(),
+            total: total.toString(),
+            ...payment,
+            notes: form.notes || null,
+            mechanicName: form.mechanicName || null,
           });
-
-          if (product) {
-            const newStock = product.stock - item.quantity;
-            await tx
-              .update(products)
-              .set({ stock: newStock, updatedAt: new Date() })
-              .where(eq(products.id, item.productId));
-
-            await tx.insert(stockMovements).values({
-              id: nanoid(), // Add ID for stock movement if required by schema
-              productId: item.productId,
-              movementType: "out",
-              quantity: item.quantity,
-              previousStock: product.stock,
-              currentStock: newStock,
-              notes: `Invoice ${invoiceNumber}`,
-              invoiceId,
-            });
-          }
+          break;
+        } catch (error) {
+          // Its last four digits are random, so on a busy day a number can come up twice
+          if (!isDuplicate(error) || attempt === 5) throw error;
+          invoiceNumber = generateInvoiceNumber();
         }
+      }
+      await tx.insert(invoiceItems).values(lines);
+
+      for (const line of lines) {
+        const product = stock.find((p) => p.id === line.productId);
+        if (!product) continue;
+        if (line.quantity > product.stock) {
+          throw new UserError(
+            `Stok ${product.name} tidak cukup. Tersisa ${product.stock} ${product.unit ?? ""}`.trim(),
+          );
+        }
+        await moveStock(
+          tx,
+          product,
+          -line.quantity,
+          `Invoice ${invoiceNumber}`,
+          invoiceId,
+        );
       }
 
       // Update vehicle last service date
       await tx
         .update(vehicles)
         .set({ lastServiceDate: new Date(), updatedAt: new Date() })
-        .where(eq(vehicles.id, validated.vehicleId));
+        .where(eq(vehicles.id, form.vehicleId));
     });
 
     revalidatePath("/invoices");
@@ -185,10 +272,9 @@ export async function createInvoice(
       message: `Invoice ${invoiceNumber} berhasil dibuat`,
     };
   } catch (error) {
-    console.error("Create invoice error:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Gagal membuat invoice",
+      error: errorMessage(error, "Gagal membuat invoice"),
     };
   }
 }
@@ -201,82 +287,121 @@ export async function updatePaymentStatus(
   await requireAuth();
 
   try {
-    const invoice = await db.query.invoices.findFirst({
-      where: eq(invoices.id, id),
-    });
-    if (!invoice) return { success: false, error: "Invoice tidak ditemukan" };
+    const form = paymentSchema.parse({ paymentStatus, paidAmount });
 
-    const total = parseFloat(invoice.total);
-    const remaining = total - paidAmount;
+    const retired = await db.transaction(async (tx) => {
+      const [invoice] = await tx
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, id))
+        .for("update");
+      if (!invoice) throw new UserError("Invoice tidak ditemukan");
 
-    await db
-      .update(invoices)
-      .set({
-        paymentStatus,
-        paidAmount: paidAmount.toString(),
-        remainingAmount: remaining.toString(),
-        updatedAt: new Date(),
-      })
-      .where(eq(invoices.id, id));
+      const payment = chosenPayment(
+        Number(invoice.total),
+        form.paymentStatus,
+        form.paidAmount,
+      );
 
-    // Close related unpaid reminder if fully paid
-    if (paymentStatus === "paid") {
-      await db
-        .update(reminders)
-        .set({ status: "done", updatedAt: new Date() })
+      // The page can be older than an online payment, which must not get lost
+      const [{ online }] = await tx
+        .select({ online: sum(onlinePayments.paidAmount) })
+        .from(onlinePayments)
         .where(
           and(
-            eq(reminders.invoiceId, id),
-            eq(reminders.reminderType, "unpaid_invoice"),
+            eq(onlinePayments.invoiceId, id),
+            eq(onlinePayments.status, "paid"),
           ),
         );
-    }
+      if (Number(payment.paidAmount) < Number(online)) {
+        throw new UserError(
+          `${formatCurrency(Number(online))} sudah dibayar online. Muat ulang halaman ini.`,
+        );
+      }
+
+      await tx
+        .update(invoices)
+        .set({ ...payment, updatedAt: new Date() })
+        .where(eq(invoices.id, id));
+
+      if (payment.paymentStatus === "paid") await closeUnpaidReminders(tx, id);
+      return retireLinks(tx, id, Number(payment.remainingAmount));
+    });
+    closeLinks(retired);
 
     revalidatePath("/invoices");
     revalidatePath(`/invoices/${id}`);
     revalidatePath("/dashboard");
     return { success: true, message: "Status pembayaran berhasil diperbarui" };
   } catch (error) {
-    return { success: false, error: "Gagal memperbarui status pembayaran" };
+    return {
+      success: false,
+      error: errorMessage(error, "Gagal memperbarui status pembayaran"),
+    };
   }
 }
 
 export async function deleteInvoice(id: string): Promise<ApiResponse> {
-  await requireAuth();
+  const session = await requireAuth();
+  if (!isAdmin(session)) return ADMIN_ONLY;
 
   try {
-    await db.transaction(async (tx) => {
-      // 1. Delete related invoice items first
-      await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, id));
+    const retired = await db.transaction(async (tx) => {
+      const [invoice] = await tx
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, id))
+        .for("update");
+      if (!invoice) throw new UserError("Invoice tidak ditemukan");
+      const links = await retireLinks(tx, id);
 
-      // 2. Delete related stock movements (if any)
-      await tx.delete(stockMovements).where(eq(stockMovements.invoiceId, id));
+      // 1. What was sold goes back on the shelf
+      const items = await tx
+        .select()
+        .from(invoiceItems)
+        .where(eq(invoiceItems.invoiceId, id));
+      const stock = await lockProducts(
+        tx,
+        items.flatMap((item) => item.productId ?? []),
+      );
+      for (const product of stock) {
+        const sold = items
+          .filter((item) => item.productId === product.id)
+          .reduce((sum, item) => sum + item.quantity, 0);
+        const notes = `Invoice ${invoice.invoiceNumber} dihapus`;
+        await moveStock(tx, product, sold, notes, null);
+      }
 
-      // 3. Delete related reminders (if any)
+      // 2. The stock history stays, but it cannot point to a deleted invoice
+      await tx
+        .update(stockMovements)
+        .set({ invoiceId: null })
+        .where(eq(stockMovements.invoiceId, id));
+
+      // 3. Delete related reminders and items, and finally the invoice itself
       await tx.delete(reminders).where(eq(reminders.invoiceId, id));
-
-      // 4. Finally delete the invoice itself
+      await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, id));
       await tx.delete(invoices).where(eq(invoices.id, id));
+      return links;
     });
+    closeLinks(retired);
 
     revalidatePath("/invoices");
     revalidatePath("/dashboard");
-
     return {
       success: true,
-      message: "Invoice dan data terkait berhasil dihapus",
+      message: "Invoice berhasil dihapus dan stoknya dikembalikan",
     };
   } catch (error) {
-    console.error("Delete invoice error:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Gagal menghapus invoice",
+      error: errorMessage(error, "Gagal menghapus invoice"),
     };
   }
 }
 
 export async function getDashboardStats() {
-  await requireAuth();
+  const admin = isAdmin(await requireAuth());
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -306,19 +431,9 @@ export async function getDashboardStats() {
   const calcRevenue = (invs: typeof todayInvoices) =>
     invs.reduce((s, i) => s + parseFloat(i.paidAmount || "0"), 0);
 
+  // Only the admin sees what the workshop earns
   const calcProfit = (invs: typeof todayInvoices) =>
-    invs.reduce(
-      (s, i) =>
-        s +
-        i.items.reduce(
-          (is, item) =>
-            is +
-            (parseFloat(item.price) - parseFloat(item.costPrice)) *
-              item.quantity,
-          0,
-        ),
-      0,
-    );
+    admin ? invs.reduce((s, i) => s + invoiceProfit(i), 0) : null;
 
   return {
     todayTransactions: todayInvoices.length,
@@ -332,7 +447,7 @@ export async function getDashboardStats() {
 }
 
 export async function getRevenueChartData(days = 30) {
-  await requireAuth();
+  const admin = isAdmin(await requireAuth());
 
   const from = new Date();
   from.setDate(from.getDate() - days);
@@ -351,20 +466,19 @@ export async function getRevenueChartData(days = 30) {
   > = {};
 
   for (const inv of data) {
-    const date = inv.createdAt.toISOString().split("T")[0];
+    const date = dayOf(inv.createdAt);
     if (!grouped[date])
       grouped[date] = { revenue: 0, profit: 0, transactions: 0 };
     grouped[date].revenue += parseFloat(inv.paidAmount || "0");
-    grouped[date].profit += inv.items.reduce(
-      (s, item) =>
-        s +
-        (parseFloat(item.price) - parseFloat(item.costPrice)) * item.quantity,
-      0,
-    );
+    grouped[date].profit += invoiceProfit(inv);
     grouped[date].transactions += 1;
   }
 
-  return Object.entries(grouped).map(([date, vals]) => ({ date, ...vals }));
+  return Object.entries(grouped).map(([date, vals]) => ({
+    date,
+    ...vals,
+    profit: admin ? vals.profit : null,
+  }));
 }
 
 export async function getRecentInvoices(limit = 5) {

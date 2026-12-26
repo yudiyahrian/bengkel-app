@@ -93,7 +93,7 @@
   }
 
   .data-table-container {
-    @apply rounded-xl border border-border bg-card overflow-hidden;
+    @apply rounded-xl border border-border bg-card overflow-x-auto;
   }
 
   .badge-status-paid {

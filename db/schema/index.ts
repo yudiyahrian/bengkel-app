@@ -261,6 +261,33 @@ export const invoiceItems = mysqlTable(
   (t) => [index("invoice_items_invoice_id_idx").on(t.invoiceId)],
 );
 
+// ─── Online Payments ──────────────────────────────────────────────────────────
+
+/** One row for every payment link. This is how a payment finds its invoice and counts only once. */
+export const onlinePayments = mysqlTable(
+  "online_payments",
+  {
+    // Goes to Xendit as external_id and comes back with the payment
+    id: varchar("id", { length: 128 }).primaryKey(),
+    // Empty after the invoice was deleted. The money still came in, so the row stays.
+    invoiceId: varchar("invoice_id", { length: 128 }).references(
+      () => invoices.id,
+      { onDelete: "set null" },
+    ),
+    xenditId: varchar("xendit_id", { length: 128 }),
+    url: text("url"),
+    amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+    status: mysqlEnum("status", ["pending", "paid", "expired"])
+      .notNull()
+      .default("pending"),
+    paidAmount: decimal("paid_amount", { precision: 15, scale: 2 }),
+    paidAt: timestamp("paid_at"),
+    expiresAt: timestamp("expires_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("online_payments_invoice_id_idx").on(t.invoiceId)],
+);
+
 // ─── Vehicle Estimations ──────────────────────────────────────────────────────
 
 export const vehicleEstimations = mysqlTable(
@@ -411,8 +438,16 @@ export const invoicesRelations = relations(invoices, ({ one, many }) => ({
     references: [vehicles.id],
   }),
   items: many(invoiceItems),
+  onlinePayments: many(onlinePayments),
   reminders: many(reminders),
   stockMovements: many(stockMovements),
+}));
+
+export const onlinePaymentsRelations = relations(onlinePayments, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [onlinePayments.invoiceId],
+    references: [invoices.id],
+  }),
 }));
 
 export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({

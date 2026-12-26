@@ -1,20 +1,22 @@
 # ─── Build Stage ──────────────────────────────────────────────────────────────
-FROM node:20-alpine AS builder
+# Also used by the "tools" service, because it has the commands from package.json
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
 # Install dependencies
-COPY package.json package-lock.json* ./
-RUN npm ci --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN npm ci
 
 # Copy source
 COPY . .
 
 # Build Next.js
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # ─── Production Stage ─────────────────────────────────────────────────────────
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 
 WORKDIR /app
 

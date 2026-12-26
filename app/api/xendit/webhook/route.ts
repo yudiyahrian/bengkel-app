@@ -1,33 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { handleXenditWebhook } from "@/actions/xendit";
+import { z } from "zod";
+import { isFromXendit, recordPayment } from "@/lib/xendit";
 
-// Xendit sends a callback-token header for verification
-const XENDIT_WEBHOOK_TOKEN = process.env.XENDIT_WEBHOOK_TOKEN ?? "";
+const paymentSchema = z.object({
+  external_id: z.string().min(1),
+  status: z.enum(["PAID", "SETTLED"]),
+  paid_amount: z.number().positive().optional(),
+});
 
 export async function POST(req: NextRequest) {
+  // Anybody can send something to this address. Only Xendit knows the token.
+  if (!isFromXendit(req.headers.get("X-CALLBACK-TOKEN"))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
-    // Verify Xendit callback token
-    const callbackToken = req.headers.get("X-CALLBACK-TOKEN");
-    if (XENDIT_WEBHOOK_TOKEN && callbackToken !== XENDIT_WEBHOOK_TOKEN) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    // Xendit also reports links that ran out and other things that are not a payment
+    const event = paymentSchema.safeParse(await req.json());
+    if (event.success) {
+      await recordPayment(event.data.external_id, event.data.paid_amount);
     }
-
-    const payload = await req.json();
-
-    // Only handle invoice events
-    if (payload.event !== "invoice.paid" && payload.status !== "PAID") {
-      return NextResponse.json({ received: true });
-    }
-
-    await handleXenditWebhook({
-      id: payload.id,
-      external_id: payload.external_id,
-      status: payload.status,
-      paid_amount: payload.paid_amount,
-    });
-
     return NextResponse.json({ received: true });
   } catch (error) {
+    // Xendit tries again later when the answer is an error
     console.error("Xendit webhook error:", error);
     return NextResponse.json(
       { error: "Webhook processing failed" },

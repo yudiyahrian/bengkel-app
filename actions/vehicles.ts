@@ -5,6 +5,7 @@ import { vehicles, invoices, vehicleEstimations, reminders } from "@/db/schema";
 import { eq, like, or, desc, count } from "drizzle-orm";
 import { vehicleSchema, type VehicleFormData } from "@/schemas";
 import { requireAuth } from "@/lib/auth-server";
+import { errorMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import type { ApiResponse, PaginatedResponse, Vehicle } from "@/types";
 
@@ -53,7 +54,6 @@ export async function getVehicleById(id: string) {
       customer: true,
       estimations: { orderBy: [desc(vehicleEstimations.createdAt)] },
       invoices: {
-        with: { items: true },
         orderBy: [desc(invoices.createdAt)],
         limit: 10,
       },
@@ -100,7 +100,7 @@ export async function createVehicle(data: VehicleFormData): Promise<ApiResponse<
     revalidatePath(`/customers/${validated.customerId}`);
     return { success: true, message: "Kendaraan berhasil didaftarkan" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal mendaftarkan kendaraan" };
+    return { success: false, error: errorMessage(error, "Gagal mendaftarkan kendaraan") };
   }
 }
 
@@ -132,7 +132,7 @@ export async function updateVehicle(id: string, data: VehicleFormData): Promise<
     revalidatePath(`/vehicles/${id}`);
     return { success: true, message: "Kendaraan berhasil diperbarui" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal memperbarui kendaraan" };
+    return { success: false, error: errorMessage(error, "Gagal memperbarui kendaraan") };
   }
 }
 
@@ -144,7 +144,14 @@ export async function deleteVehicle(id: string): Promise<ApiResponse> {
     revalidatePath("/vehicles");
     return { success: true, message: "Kendaraan berhasil dihapus" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal menghapus kendaraan" };
+    return {
+      success: false,
+      error: errorMessage(
+        error,
+        "Gagal menghapus kendaraan",
+        "Kendaraan ini punya invoice, jadi tidak bisa dihapus",
+      ),
+    };
   }
 }
 

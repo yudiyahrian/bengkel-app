@@ -20,7 +20,10 @@ export const registerSchema = z.object({
 
 export const customerSchema = z.object({
   fullName: z.string().min(2, "Nama lengkap minimal 2 karakter"),
-  phoneNumber: z.string().min(9, "Nomor telepon tidak valid").max(15),
+  phoneNumber: z
+    .string()
+    .min(9, "Nomor telepon tidak valid")
+    .max(15, "Nomor telepon tidak valid"),
   address: z.string().optional(),
   email: z.email("Email tidak valid").optional().or(z.literal("")),
   notes: z.string().optional(),
@@ -75,31 +78,45 @@ export type ServiceFormData = z.infer<typeof serviceSchema>;
 
 // ─── Invoice Schemas ──────────────────────────────────────────────────────────
 
+// The name, the cost price and the sums are not here: the server never takes
+// them from the browser
 export const invoiceItemSchema = z.object({
   id: z.string(),
   itemType: z.enum(["product", "service"]),
   productId: z.string().optional(),
   serviceId: z.string().optional(),
-  itemName: z.string().min(1, "Nama item wajib diisi"),
-  quantity: z.number().int().min(1),
-  price: z.number().min(0),
-  costPrice: z.number().min(0),
-  total: z.number().min(0),
+  quantity: z.number().int().min(1, "Jumlah minimal 1"),
+  price: z.number().min(0, "Harga harus >= 0"),
 });
 
-export type InvoiceFormItem = z.infer<typeof invoiceItemSchema>;
+/** An item in the form, with the name to show */
+export type InvoiceFormItem = z.infer<typeof invoiceItemSchema> & {
+  itemName: string;
+};
 
-export const invoiceSchema = z.object({
-  customerId: z.string().min(1, "Pilih pelanggan"),
-  vehicleId: z.string().min(1, "Pilih kendaraan"),
-  items: z.array(invoiceItemSchema).min(1, "Tambahkan minimal 1 item"),
-  discount: z.number().min(0).default(0),
-  tax: z.number().min(0).max(100).default(0),
+export const paymentSchema = z.object({
   paymentStatus: z.enum(["unpaid", "dp", "paid"]),
-  paidAmount: z.number().min(0).default(0),
-  notes: z.string().optional(),
-  mechanicName: z.string().min(1, "Masukan nama mekanik"),
+  paidAmount: z.number().min(0, "Jumlah dibayar harus >= 0").default(0),
 });
+
+export const invoiceSchema = paymentSchema
+  .extend({
+    customerId: z.string().min(1, "Pilih pelanggan"),
+    vehicleId: z.string().min(1, "Pilih kendaraan"),
+    items: z.array(invoiceItemSchema).min(1, "Tambahkan minimal 1 item"),
+    discount: z.number().min(0, "Diskon harus >= 0").default(0),
+    tax: z
+      .number()
+      .min(0, "Pajak antara 0 dan 100")
+      .max(100, "Pajak antara 0 dan 100")
+      .default(0),
+    notes: z.string().optional(),
+    mechanicName: z.string().min(1, "Masukan nama mekanik"),
+  })
+  .refine((form) => form.paymentStatus !== "dp" || form.paidAmount > 0, {
+    path: ["paidAmount"],
+    message: "Masukkan jumlah yang dibayar",
+  });
 
 export type InvoiceFormData = z.infer<typeof invoiceSchema>;
 
@@ -135,11 +152,17 @@ export type ReminderFormData = z.infer<typeof reminderSchema>;
 
 // ─── Stock Movement Schema ────────────────────────────────────────────────────
 
-export const stockAdjustmentSchema = z.object({
-  productId: z.string().min(1),
-  movementType: z.enum(["in", "out", "adjustment"]),
-  quantity: z.number().int().min(1),
-  notes: z.string().optional(),
-});
+export const stockAdjustmentSchema = z
+  .object({
+    productId: z.string().min(1),
+    movementType: z.enum(["in", "out", "adjustment"]),
+    quantity: z.number("Masukkan jumlah").int().min(0, "Jumlah minimal 0"),
+    notes: z.string().optional(),
+  })
+  // A stock can be set to 0, but 0 pieces cannot come in or go out
+  .refine((form) => form.movementType === "adjustment" || form.quantity > 0, {
+    path: ["quantity"],
+    message: "Jumlah minimal 1",
+  });
 
 export type StockAdjustmentFormData = z.infer<typeof stockAdjustmentSchema>;

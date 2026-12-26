@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { requireAdminPage } from "@/lib/auth-server";
 import { getRevenueChartData } from "@/actions/invoices";
 import { ReportsContent } from "@/features/reports/reports-content";
 import { ChartSkeleton } from "@/components/ui/skeletons";
@@ -16,7 +17,8 @@ async function ReportsData() {
   return <ReportsContent chart7={chart7} chart30={chart30} chart90={chart90} />;
 }
 
-export default function ReportsPage() {
+export default async function ReportsPage() {
+  await requireAdminPage();
   return (
     <div className="space-y-5">
       <div className="page-header">

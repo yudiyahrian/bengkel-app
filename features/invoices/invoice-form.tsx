@@ -10,6 +10,7 @@ import {
 } from "@/schemas";
 import { createInvoice } from "@/actions/invoices";
 import { getVehiclesByCustomer } from "@/actions/vehicles";
+import { CustomerSelect } from "@/features/customers/customer-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,25 +24,27 @@ import {
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Package, Wrench, Loader2, Search } from "lucide-react";
-import type { Product, Service, Customer, Vehicle } from "@/types";
+import { Plus, Trash2, Package, Wrench, Loader2 } from "lucide-react";
+import type { Product, Service, Vehicle } from "@/types";
 import { nanoid } from "@/lib/nanoid";
 
+// The cost prices stay on the server
+type ProductForSale = Omit<Product, "costPrice">;
+
+// An empty field counts as 0 instead of "not a number"
+const amount = {
+  setValueAs: (value: unknown) => (value ? Number(value) : 0),
+};
+
 interface InvoiceFormProps {
-  products: Product[];
+  products: ProductForSale[];
   services: Service[];
-  customers: Customer[];
 }
 
-export function InvoiceForm({
-  products,
-  services,
-  customers,
-}: InvoiceFormProps) {
+export function InvoiceForm({ products, services }: InvoiceFormProps) {
   const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [items, setItems] = useState<InvoiceFormItem[]>([]);
-  const [customerSearch, setCustomerSearch] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // 1. Added Generic <InvoiceFormData> to useForm
@@ -77,7 +80,7 @@ export function InvoiceForm({
   const paymentStatus = watch("paymentStatus");
   const paidAmount = watch("paidAmount") || 0;
 
-  const subtotal = items.reduce((s, i) => s + i.total, 0);
+  const subtotal = items.reduce((s, i) => s + i.quantity * i.price, 0);
   const discountAmount = Number(discount) || 0;
   const taxAmount = Math.round(
     (subtotal - discountAmount) * ((Number(tax) || 0) / 100),
@@ -96,7 +99,7 @@ export function InvoiceForm({
     }
   };
 
-  const addProduct = (product: Product) => {
+  const addProduct = (product: ProductForSale) => {
     const existing = items.find((i) => i.productId === product.id);
     const currentQty = existing ? existing.quantity : 0;
 
@@ -110,11 +113,7 @@ export function InvoiceForm({
       setItems((prev) =>
         prev.map((i) =>
           i.productId === product.id
-            ? {
-                ...i,
-                quantity: i.quantity + 1,
-                total: (i.quantity + 1) * i.price,
-              }
+            ? { ...i, quantity: i.quantity + 1 }
             : i,
         ),
       );
@@ -128,8 +127,6 @@ export function InvoiceForm({
           itemName: product.name,
           quantity: 1,
           price: parseFloat(product.sellingPrice),
-          costPrice: parseFloat(product.costPrice),
-          total: parseFloat(product.sellingPrice),
         },
       ]);
     }
@@ -145,8 +142,6 @@ export function InvoiceForm({
         itemName: service.name,
         quantity: 1,
         price: parseFloat(service.servicePrice),
-        costPrice: 0,
-        total: parseFloat(service.servicePrice),
       },
     ]);
   };
@@ -166,18 +161,12 @@ export function InvoiceForm({
     }
 
     setItems((prev) =>
-      prev.map((i) =>
-        i.id === id ? { ...i, quantity: qty, total: qty * i.price } : i,
-      ),
+      prev.map((i) => (i.id === id ? { ...i, quantity: qty } : i)),
     );
   };
 
   const updatePrice = (id: string, price: number) => {
-    setItems((prev) =>
-      prev.map((i) =>
-        i.id === id ? { ...i, price, total: i.quantity * price } : i,
-      ),
-    );
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, price } : i)));
   };
 
   const removeItem = (id: string) =>
@@ -192,7 +181,11 @@ export function InvoiceForm({
     setIsSubmitting(true);
     try {
       // Use 'data' which now includes synced items
-      const result = await createInvoice(data);
+      const result = await createInvoice({
+        ...data,
+        // "Lunas" is always the whole total, the server fills it in
+        paidAmount: data.paymentStatus === "dp" ? data.paidAmount : 0,
+      });
       if (result.success) {
         toast.success(result.message);
         router.push("/invoices");
@@ -205,12 +198,6 @@ export function InvoiceForm({
       setIsSubmitting(false);
     }
   };
-
-  const filteredCustomers = customers.filter(
-    (c) =>
-      c.fullName.toLowerCase().includes(customerSearch.toLowerCase()) ||
-      c.phoneNumber.includes(customerSearch),
-  );
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
@@ -227,34 +214,10 @@ export function InvoiceForm({
                   name="customerId"
                   control={control}
                   render={({ field }) => (
-                    <Select
-                      onValueChange={handleCustomerChange}
+                    <CustomerSelect
                       value={field.value}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Pilih pelanggan..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <div className="p-2">
-                          <div className="relative">
-                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                            <input
-                              placeholder="Cari pelanggan..."
-                              value={customerSearch}
-                              onChange={(e) =>
-                                setCustomerSearch(e.target.value)
-                              }
-                              className="w-full pl-8 pr-3 py-1.5 text-sm bg-muted rounded-md outline-none"
-                            />
-                          </div>
-                        </div>
-                        {filteredCustomers.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.fullName} – {c.phoneNumber}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      onChange={handleCustomerChange}
+                    />
                   )}
                 />
                 {errors.customerId && (
@@ -409,7 +372,7 @@ export function InvoiceForm({
                 {items.map((item) => (
                   <div
                     key={item.id}
-                    className="px-5 py-3 flex items-center gap-3"
+                    className="px-5 py-3 flex flex-wrap items-center gap-3"
                   >
                     <div
                       className={`w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 ${item.itemType === "product" ? "bg-blue-500/10" : "bg-purple-500/10"}`}
@@ -425,7 +388,7 @@ export function InvoiceForm({
                         {item.itemName}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
                       <Input
                         type="number"
                         value={item.quantity}
@@ -448,16 +411,17 @@ export function InvoiceForm({
                         onChange={(e) =>
                           updatePrice(item.id, parseFloat(e.target.value) || 0)
                         }
-                        className="w-28 h-7 text-xs"
+                        className="flex-1 sm:flex-none sm:w-28 min-w-0 h-7 text-xs"
                         min={0}
                       />
-                      <span className="text-sm font-semibold w-28 text-right">
-                        {formatCurrency(item.total)}
+                      <span className="text-sm font-semibold sm:w-28 text-right whitespace-nowrap">
+                        {formatCurrency(item.quantity * item.price)}
                       </span>
                       <button
                         type="button"
                         onClick={() => removeItem(item.id)}
-                        className="text-muted-foreground hover:text-destructive transition-colors"
+                        aria-label="Hapus item"
+                        className="p-2 -m-2 text-muted-foreground hover:text-destructive transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -490,7 +454,7 @@ export function InvoiceForm({
                 <Label className="text-xs">Diskon (Rp)</Label>
                 <Input
                   type="number"
-                  {...register("discount", { valueAsNumber: true })}
+                  {...register("discount", amount)}
                   placeholder="0"
                   min={0}
                   className="h-8 text-sm"
@@ -508,7 +472,7 @@ export function InvoiceForm({
                 <Label className="text-xs">Pajak (%)</Label>
                 <Input
                   type="number"
-                  {...register("tax", { valueAsNumber: true })}
+                  {...register("tax", amount)}
                   placeholder="0"
                   min={0}
                   max={100}
@@ -550,25 +514,19 @@ export function InvoiceForm({
                 />
               </div>
 
-              {(paymentStatus === "dp" || paymentStatus === "paid") && (
+              {paymentStatus === "dp" && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs">
-                    {paymentStatus === "paid"
-                      ? "Jumlah Dibayar (Rp)"
-                      : "Uang Muka / DP (Rp)"}
-                  </Label>
+                  <Label className="text-xs">Uang Muka / DP (Rp)</Label>
                   <Input
                     type="number"
-                    {...register("paidAmount", { valueAsNumber: true })}
-                    placeholder={
-                      paymentStatus === "paid" ? total.toString() : "0"
-                    }
+                    {...register("paidAmount", amount)}
+                    placeholder="0"
                     min={0}
                     className="h-8 text-sm"
                   />
                   {errors.paidAmount && (
                     <p className="text-xs text-destructive">
-                      Masukan jumlah yang dibayar
+                      {errors.paidAmount.message}
                     </p>
                   )}
                 </div>
@@ -586,7 +544,7 @@ export function InvoiceForm({
               {paymentStatus === "paid" && (
                 <div className="bg-emerald-500/10 rounded-lg p-2.5 text-center">
                   <p className="text-xs font-medium text-emerald-600">
-                    Pembayaran Lunas ✓
+                    Pembayaran Lunas ✓ {formatCurrency(total)}
                   </p>
                 </div>
               )}

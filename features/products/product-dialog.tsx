@@ -179,15 +179,25 @@ export function ProductDialog({
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <Label>Stok Awal</Label>
-              <Input
-                type="number"
-                {...register("stock", { valueAsNumber: true })}
-                placeholder="0"
-                min={0}
-              />
-            </div>
+            {isEdit ? (
+              <div className="space-y-1.5">
+                <Label>Stok</Label>
+                <p className="text-xs text-muted-foreground">
+                  Sekarang {product.stock} {product.unit}. Ubah stok lewat
+                  tombol + di daftar produk.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label>Stok Awal</Label>
+                <Input
+                  type="number"
+                  {...register("stock", { valueAsNumber: true })}
+                  placeholder="0"
+                  min={0}
+                />
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label>Stok Minimum</Label>

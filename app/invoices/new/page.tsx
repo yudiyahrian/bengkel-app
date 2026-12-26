@@ -1,6 +1,5 @@
 import { getAllProducts } from "@/actions/products";
 import { getAllServices } from "@/actions/products";
-import { getCustomers } from "@/actions/customers";
 import { InvoiceForm } from "@/features/invoices/invoice-form";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
@@ -11,10 +10,9 @@ export const metadata: Metadata = { title: "Buat Invoice Baru" };
 export const dynamic = "force-dynamic";
 
 export default async function NewInvoicePage() {
-  const [productsData, servicesData, customersData] = await Promise.all([
+  const [productsData, servicesData] = await Promise.all([
     getAllProducts(),
     getAllServices(),
-    getCustomers(1, 200, ""),
   ]);
 
   return (
@@ -29,11 +27,7 @@ export default async function NewInvoicePage() {
         </div>
       </div>
 
-      <InvoiceForm
-        products={productsData}
-        services={servicesData}
-        customers={customersData.data}
-      />
+      <InvoiceForm products={productsData} services={servicesData} />
     </div>
   );
 }

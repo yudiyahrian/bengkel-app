@@ -5,8 +5,14 @@ import { customers, vehicles, invoices } from "@/db/schema";
 import { eq, like, or, desc, count, sql } from "drizzle-orm";
 import { customerSchema, type CustomerFormData } from "@/schemas";
 import { requireAuth } from "@/lib/auth-server";
+import { errorMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
-import type { ApiResponse, PaginatedResponse, Customer } from "@/types";
+import type {
+  ApiResponse,
+  PaginatedResponse,
+  Customer,
+  CustomerChoice,
+} from "@/types";
 
 export async function getCustomers(
   page = 1,
@@ -77,7 +83,6 @@ export async function getCustomerWithFullHistory(id: string) {
       },
       invoices: {
         with: {
-          items: true,
           vehicle: true,
         },
         orderBy: [desc(invoices.createdAt)],
@@ -112,7 +117,7 @@ export async function createCustomer(
     revalidatePath("/customers");
     return { success: true, data: newCustomer as Customer, message: "Pelanggan berhasil ditambahkan" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal menambahkan pelanggan" };
+    return { success: false, error: errorMessage(error, "Gagal menambahkan pelanggan") };
   }
 }
 
@@ -142,7 +147,7 @@ export async function updateCustomer(
     revalidatePath(`/customers/${id}`);
     return { success: true, data: updated as Customer, message: "Pelanggan berhasil diperbarui" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal memperbarui pelanggan" };
+    return { success: false, error: errorMessage(error, "Gagal memperbarui pelanggan") };
   }
 }
 
@@ -154,20 +159,29 @@ export async function deleteCustomer(id: string): Promise<ApiResponse> {
     revalidatePath("/customers");
     return { success: true, message: "Pelanggan berhasil dihapus" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Gagal menghapus pelanggan" };
+    return {
+      success: false,
+      error: errorMessage(
+        error,
+        "Gagal menghapus pelanggan",
+        "Pelanggan ini punya invoice, jadi tidak bisa dihapus",
+      ),
+    };
   }
 }
 
-export async function searchCustomers(query: string) {
+/** The newest customers with this text in the name or the phone number */
+export async function searchCustomers(query: string): Promise<CustomerChoice[]> {
   await requireAuth();
 
   return db.query.customers.findMany({
+    columns: { id: true, fullName: true, phoneNumber: true },
     where: or(
       like(customers.fullName, `%${query}%`),
       like(customers.phoneNumber, `%${query}%`)
     ),
-    limit: 10,
-    with: { vehicles: true },
+    orderBy: [desc(customers.createdAt)],
+    limit: 20,
   });
 }
 

@@ -11,7 +11,8 @@ interface RevenueChartProps {
   data: Array<{
     date: string;
     revenue: number;
-    profit: number;
+    /** Empty for a cashier */
+    profit: number | null;
     transactions: number;
   }>;
 }
@@ -35,11 +36,15 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 export function RevenueChart({ data }: RevenueChartProps) {
+  const showProfit = data.some((day) => day.profit !== null);
+
   return (
     <div className="bg-card rounded-xl border border-border p-5">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h3 className="font-semibold text-foreground">Grafik Pendapatan & Profit</h3>
+          <h3 className="font-semibold text-foreground">
+            {showProfit ? "Grafik Pendapatan & Profit" : "Grafik Pendapatan"}
+          </h3>
           <p className="text-xs text-muted-foreground mt-0.5">30 hari terakhir</p>
         </div>
         <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -99,16 +104,18 @@ export function RevenueChart({ data }: RevenueChartProps) {
               dot={false}
               activeDot={{ r: 4, strokeWidth: 0 }}
             />
-            <Area
-              type="monotone"
-              dataKey="profit"
-              name="Profit"
-              stroke="#10b981"
-              strokeWidth={2}
-              fill="url(#colorProfit)"
-              dot={false}
-              activeDot={{ r: 4, strokeWidth: 0 }}
-            />
+            {showProfit && (
+              <Area
+                type="monotone"
+                dataKey="profit"
+                name="Profit"
+                stroke="#10b981"
+                strokeWidth={2}
+                fill="url(#colorProfit)"
+                dot={false}
+                activeDot={{ r: 4, strokeWidth: 0 }}
+              />
+            )}
           </AreaChart>
         </ResponsiveContainer>
       )}

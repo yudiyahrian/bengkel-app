@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { requireAdminPage } from "@/lib/auth-server";
 import { getProducts, getProductCategories } from "@/actions/products";
 import { ProductTable } from "@/features/products/product-table";
 import { AddProductButton } from "@/features/products/add-product-button";
@@ -21,6 +22,7 @@ async function ProductList({ page, search, category }: { page: number; search: s
 }
 
 export default async function ProductsPage({ searchParams }: PageProps) {
+  await requireAdminPage();
   const params = await searchParams;
   const page = parseInt(params.page || "1");
   const search = params.search || "";

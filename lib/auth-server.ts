@@ -2,6 +2,7 @@ import "server-only";
 
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { NextRequest } from "next/server";
 
 export async function getServerSession() {
@@ -29,8 +30,24 @@ export async function requireAuth() {
   return session;
 }
 
+export const isAdmin = (session: { user: { role?: unknown } }) =>
+  session.user.role === "admin";
+
 export async function requireAdmin() {
   const session = await requireAuth();
-  if (session.user.role !== "admin") throw new Error("Forbidden: Admin only");
+  if (!isAdmin(session)) throw new Error("Forbidden: Admin only");
   return session;
 }
+
+/** For pages: a cashier who types the address lands on the dashboard */
+export async function requireAdminPage() {
+  const session = await getServerSession();
+  if (!session) redirect("/login");
+  if (!isAdmin(session)) redirect("/dashboard");
+}
+
+/** What an action answers to a cashier. A thrown error would reach the page without its text. */
+export const ADMIN_ONLY = {
+  success: false,
+  error: "Hanya admin yang boleh melakukan ini",
+};

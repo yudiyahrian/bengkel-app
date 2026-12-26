@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getInvoices } from "@/actions/invoices";
+import { isAdmin, requireAuth } from "@/lib/auth-server";
 import { InvoiceTable } from "@/features/invoices/invoice-table";
 import { TableSkeleton } from "@/components/ui/skeletons";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,18 @@ interface PageProps {
 }
 
 async function InvoiceList({ page, search, status }: { page: number; search: string; status?: PaymentStatus }) {
-  const data = await getInvoices(page, 10, search, status);
-  return <InvoiceTable data={data} search={search} status={status} />;
+  const [session, data] = await Promise.all([
+    requireAuth(),
+    getInvoices(page, 10, search, status),
+  ]);
+  return (
+    <InvoiceTable
+      data={data}
+      search={search}
+      status={status}
+      canDelete={isAdmin(session)}
+    />
+  );
 }
 
 export default async function InvoicesPage({ searchParams }: PageProps) {

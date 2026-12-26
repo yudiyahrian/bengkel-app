@@ -21,7 +21,7 @@ import { toast } from "sonner";
 type ChartPoint = {
   date: string;
   revenue: number;
-  profit: number;
+  profit: number | null;
   transactions: number;
 };
 
@@ -76,7 +76,7 @@ export function ReportsContent({
   const data = dataMap[range];
 
   const totalRevenue = data.reduce((s, d) => s + d.revenue, 0);
-  const totalProfit = data.reduce((s, d) => s + d.profit, 0);
+  const totalProfit = data.reduce((s, d) => s + (d.profit ?? 0), 0);
   const totalTx = data.reduce((s, d) => s + d.transactions, 0);
   const avgMargin =
     totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1) : "0";

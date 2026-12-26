@@ -5,8 +5,8 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { reminderSchema, type ReminderFormData } from "@/schemas";
 import { createReminder } from "@/actions/reminders";
-import { getCustomers } from "@/actions/customers";
 import { getVehiclesByCustomer } from "@/actions/vehicles";
+import { CustomerSelect } from "@/features/customers/customer-select";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
@@ -19,12 +19,11 @@ import {
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Plus, Loader2 } from "lucide-react";
-import type { Customer, Vehicle } from "@/types";
+import type { Vehicle } from "@/types";
 
 export function AddReminderButton() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [customers, setCustomers] = useState<Customer[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [reminderDate, setReminderDate] = useState("");
   const [loading, setLoading] = useState(false);
@@ -41,9 +40,10 @@ export function AddReminderButton() {
       },
     });
 
-  const handleOpen = async () => {
-    const data = await getCustomers(1, 200);
-    setCustomers(data.data);
+  const handleOpen = () => {
+    reset();
+    setVehicles([]);
+    setReminderDate("");
     setOpen(true);
   };
 
@@ -91,18 +91,10 @@ export function AddReminderButton() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-1.5">
               <Label>Pelanggan *</Label>
-              <Select onValueChange={handleCustomerChange}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Pilih pelanggan..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {customers.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.fullName} – {c.phoneNumber}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <CustomerSelect
+                value={watch("customerId")}
+                onChange={handleCustomerChange}
+              />
             </div>
 
             <div className="space-y-1.5">

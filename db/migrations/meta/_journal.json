@@ -8,6 +8,13 @@
       "when": 1780102112111,
       "tag": "0000_regular_lake",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1798279382973,
+      "tag": "0001_online_payments",
+      "breakpoints": true
     }
   ]
 }

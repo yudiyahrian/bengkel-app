@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { getVehicles } from "@/actions/vehicles";
-import { getCustomers } from "@/actions/customers";
 import { VehicleTable } from "@/features/vehicles/vehicle-table";
 import { AddVehicleButton } from "@/features/vehicles/add-vehicle-button";
 import { TableSkeleton } from "@/components/ui/skeletons";
@@ -14,11 +13,8 @@ interface PageProps {
 }
 
 async function VehicleList({ page, search }: { page: number; search: string }) {
-  const [data, customersData] = await Promise.all([
-    getVehicles(page, 10, search),
-    getCustomers(1, 200),
-  ]);
-  return <VehicleTable data={data} search={search} customers={customersData.data} />;
+  const data = await getVehicles(page, 10, search);
+  return <VehicleTable data={data} search={search} />;
 }
 
 export default async function VehiclesPage({ searchParams }: PageProps) {

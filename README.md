@@ -1,6 +1,6 @@
 # 🔧 Spart – Workshop Management System
 
-A production-ready, modern SaaS workshop management system built with Next.js 15, TypeScript, MySQL, and Drizzle ORM.
+A production-ready, modern SaaS workshop management system built with Next.js 16, TypeScript, MySQL, and Drizzle ORM.
 
 ---
 
@@ -14,6 +14,7 @@ A production-ready, modern SaaS workshop management system built with Next.js 15
 | 📦 **Products** | Inventory management, stock adjustment, low-stock alerts |
 | 🔧 **Services** | Service catalog with pricing |
 | 📄 **Invoices** | Full invoice workflow, PDF export, payment tracking |
+| 💳 **Online payment** | Xendit payment links, paid invoices update themselves |
 | 🔔 **Reminders** | Service reminders, WhatsApp wa.me integration |
 | 📊 **Reports** | Revenue/profit charts, Excel export |
 | 🌙 **Dark Mode** | Full dark/light mode toggle |
@@ -23,7 +24,7 @@ A production-ready, modern SaaS workshop management system built with Next.js 15
 
 ## 🛠 Tech Stack
 
-- **Framework**: Next.js 15 (App Router)
+- **Framework**: Next.js 16 (App Router)
 - **Language**: TypeScript
 - **Styling**: TailwindCSS + custom design system
 - **UI Components**: Radix UI primitives (custom-built)
@@ -43,15 +44,15 @@ A production-ready, modern SaaS workshop management system built with Next.js 15
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22+
 - MySQL 8.0+
 - npm or pnpm
 
 ### 1. Clone & Install
 
 ```bash
-git clone https://github.com/your-repo/bengkelpro.git
-cd bengkelpro
+git clone https://github.com/yudiyahrian/bengkel-app.git
+cd bengkel-app
 npm install
 ```
 
@@ -61,20 +62,12 @@ npm install
 cp .env.example .env.local
 ```
 
-Edit `.env.local`:
+Fill in these values in `.env.local`:
 
 ```env
-DATABASE_HOST=localhost
-DATABASE_PORT=3306
-DATABASE_USER=root
-DATABASE_PASSWORD=your_mysql_password
-DATABASE_NAME=bengkel_db
-
-BETTER_AUTH_SECRET=your-own-secret
-BETTER_AUTH_URL=http://localhost:3000
-
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_APP_NAME=BengkelPro
+DATABASE_USER="root"
+DATABASE_PASSWORD="your_mysql_password"
+BETTER_AUTH_SECRET="your-own-secret"
 ```
 
 Make your own `BETTER_AUTH_SECRET` with this command. Whoever knows it can log in as an admin, so in production every page shows an error until it has a value of your own:
@@ -89,11 +82,13 @@ node -p "crypto.randomBytes(32).toString('hex')"
 CREATE DATABASE bengkel_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 4. Run Migrations
+### 4. Create the Tables
 
 ```bash
 npm run db:push
 ```
+
+Run `npm install` and this command again after every update of Spart. Your data stays.
 
 ### 5. Create Your Admin Account
 
@@ -128,38 +123,34 @@ The login page then shows these passwords to everybody. Leave `DEMO_SEED_KEY` em
 
 ---
 
-## 🐳 Docker Deployment
+## 🐳 Docker
 
-### Development with Docker Compose
-
-```bash
-# Copy and configure environment
-cp .env.example .env.local
-
-# Required: Set these in .env.local
-BETTER_AUTH_SECRET=your-own-secret
-DATABASE_PASSWORD=strong_password
-MYSQL_ROOT_PASSWORD=strong_root_password
-
-# Start all services
-docker compose up -d
-
-# Run migrations
-docker compose exec app npm run db:push
-
-# Seed data
-docker compose exec app npm run db:seed
-```
-
-### Production Build
+Docker brings its own MySQL and Nginx, so you need nothing else.
 
 ```bash
-# Build production image
-docker build -t bengkelpro:latest .
-
-# Run with compose
-docker compose -f docker-compose.yml up -d
+cp .env.example .env
 ```
+
+Fill in these three values in `.env`:
+
+| Setting | Value |
+|---------|-------|
+| `DATABASE_PASSWORD` | Your own password from letters and numbers, for example from `openssl rand -hex 16`. MySQL keeps the one from the first start. |
+| `BETTER_AUTH_SECRET` | Your own secret, for example from `openssl rand -hex 32` |
+| `BETTER_AUTH_URL` | The address in the browser: `http://localhost` |
+
+```bash
+# Build and start everything. This also creates the tables.
+docker compose up -d --build
+
+# Create your admin account, and later one for every cashier
+docker compose run --rm tools npm run user:create
+
+# Demo data (optional)
+docker compose run --rm tools npm run db:seed
+```
+
+Open [http://localhost](http://localhost) and log in with your account.
 
 ---
 
@@ -188,32 +179,23 @@ docker compose version
 
 ```bash
 cd /opt
-sudo git clone https://github.com/your-repo/bengkelpro.git
-cd bengkelpro
+sudo git clone https://github.com/yudiyahrian/bengkel-app.git
+cd bengkel-app
 sudo chown -R $USER:$USER .
 ```
 
 ### 3. Configure Environment
 
 ```bash
-cp .env.example .env.local
-nano .env.local
+cp .env.example .env
+nano .env
 ```
 
-Set production values:
-```env
-DATABASE_HOST=mysql
-DATABASE_PORT=3306
-DATABASE_USER=bengkel_user
-DATABASE_PASSWORD=STRONG_PASSWORD_HERE
-DATABASE_NAME=bengkel_db
-MYSQL_ROOT_PASSWORD=STRONG_ROOT_PASSWORD
-BETTER_AUTH_SECRET=your-own-secret
-BETTER_AUTH_URL=https://your-domain.com
-NEXT_PUBLIC_APP_URL=https://your-domain.com
-```
+Fill in the three values from the [Docker](#-docker) part. `BETTER_AUTH_URL` is `https://your-domain.com` here.
 
-### 4. Enable HTTPS with Let's Encrypt (Optional)
+### 4. HTTPS with Let's Encrypt
+
+Without HTTPS, passwords travel over the internet unprotected. Get the certificate before the first start, because Certbot needs port 80:
 
 ```bash
 # Install Certbot
@@ -223,23 +205,35 @@ sudo apt install certbot -y
 sudo certbot certonly --standalone -d your-domain.com
 
 # Copy certs
+mkdir -p docker/nginx/certs
 sudo cp /etc/letsencrypt/live/your-domain.com/fullchain.pem docker/nginx/certs/
 sudo cp /etc/letsencrypt/live/your-domain.com/privkey.pem docker/nginx/certs/
+```
 
-# Update nginx/conf.d/default.conf to enable HTTPS block
+Then open `docker/nginx/conf.d/default.conf`:
+
+1. Remove the `#` in front of `return 301`.
+2. Remove the `#` in front of every line of the HTTPS block at the end.
+3. Write your domain there in place of `your-domain.com`.
+
+A certificate is valid for 90 days. To renew it:
+
+```bash
+docker compose stop nginx
+sudo certbot renew
+sudo cp /etc/letsencrypt/live/your-domain.com/fullchain.pem docker/nginx/certs/
+sudo cp /etc/letsencrypt/live/your-domain.com/privkey.pem docker/nginx/certs/
+docker compose start nginx
 ```
 
 ### 5. Deploy
 
 ```bash
-# Start services
+# Build and start everything. This also creates the tables.
 docker compose up -d --build
 
-# Run migrations
-docker compose exec app npm run db:push
-
-# Seed initial data
-docker compose exec app npm run db:seed
+# Create your admin account
+docker compose run --rm tools npm run user:create
 
 # Check status
 docker compose ps
@@ -255,15 +249,28 @@ sudo ufw allow 443/tcp   # HTTPS
 sudo ufw enable
 ```
 
+### 7. Updates and Backups
+
+```bash
+# Update to the newest version
+git pull
+docker compose up -d --build
+
+# Save all data in a file. Keep a copy of it on another computer.
+docker compose exec -T mysql sh -c 'exec mysqldump --no-tablespaces -u bengkel_user -p"$MYSQL_PASSWORD" bengkel_db' > backup.sql
+
+# Bring the data from that file back. This replaces what is there now.
+docker compose exec -T mysql sh -c 'exec mysql -u bengkel_user -p"$MYSQL_PASSWORD" bengkel_db' < backup.sql
+```
+
 ---
 
 ## 📁 Folder Structure
 
 ```
-bengkelpro/
+bengkel-app/
 ├── app/                        # Next.js App Router
-│   ├── (auth)/
-│   │   └── login/              # Login page
+│   ├── login/                  # Login page
 │   ├── dashboard/              # Dashboard
 │   ├── customers/              # Customer management
 │   │   └── [id]/               # Customer detail
@@ -277,14 +284,17 @@ bengkelpro/
 │   ├── reminders/              # Reminders
 │   ├── reports/                # Analytics
 │   └── api/
-│       └── auth/               # Better Auth handler
+│       ├── auth/               # Better Auth handler
+│       ├── demo/               # Demo accounts for a public demo
+│       └── xendit/             # Xendit reports online payments here
 │
 ├── actions/                    # Server Actions
 │   ├── customers.ts
 │   ├── vehicles.ts
 │   ├── invoices.ts
 │   ├── products.ts
-│   └── reminders.ts
+│   ├── reminders.ts
+│   └── xendit.ts
 │
 ├── components/
 │   ├── ui/                     # Reusable UI primitives
@@ -306,6 +316,7 @@ bengkelpro/
 │   ├── customers/
 │   ├── dashboard/
 │   ├── invoices/
+│   ├── payments/
 │   ├── products/
 │   ├── reminders/
 │   ├── reports/
@@ -327,7 +338,10 @@ bengkelpro/
 │   ├── auth-client.ts          # Better Auth client
 │   ├── auth-server.ts          # Server-side auth helpers
 │   ├── demo.ts                 # Switches the demo accounts on or off
-│   └── utils.ts                # Utilities, formatters, WA generator
+│   ├── errors.ts               # Error messages for the user
+│   ├── payment.ts              # Paid, down payment or unpaid
+│   ├── utils.ts                # Utilities, formatters, WA generator
+│   └── xendit.ts               # Payment links and incoming payments
 │
 ├── schemas/
 │   └── index.ts                # Zod validation schemas
@@ -335,7 +349,7 @@ bengkelpro/
 ├── types/
 │   └── index.ts                # TypeScript type definitions
 │
-├── middleware.ts               # Auth route protection
+├── proxy.ts                    # Sends visitors without a login to the login page
 ├── docker-compose.yml          # Docker Compose config
 ├── Dockerfile                  # Production Docker image
 ├── drizzle.config.ts           # Drizzle ORM config
@@ -349,20 +363,36 @@ bengkelpro/
 
 | Feature | Admin | Kasir |
 |---------|-------|-------|
-| Dashboard | ✅ | ✅ |
-| Customer CRUD | ✅ | ✅ |
-| Vehicle CRUD | ✅ | ✅ |
-| Invoice Create | ✅ | ✅ |
-| Invoice Delete | ✅ | ❌ |
-| Products CRUD | ✅ | ✅ |
+| Dashboard | ✅ | ✅ without profit |
+| Customers, vehicles, reminders | ✅ | ✅ |
+| Create invoices, payments, payment links | ✅ | ✅ |
+| Delete invoices | ✅ | ❌ |
+| Products, stock, services | ✅ | ❌ can only sell them |
+| Cost prices and profit | ✅ | ❌ |
 | Reports | ✅ | ❌ |
-| User Management | ✅ | ❌ |
+
+The server checks these rules for every action. Accounts are only made with `npm run user:create`.
+
+---
+
+## 💳 Online Payment with Xendit (Optional)
+
+1. In the Xendit dashboard, generate a secret API key with the permission **Write** for **Money-in products** and **None** for everything else. A key that starts with `xnd_development_` only takes test payments.
+2. Open the webhook settings there. Enter `https://your-domain.com/api/xendit/webhook` for paid invoices, and copy the webhook verification token. Xendit cannot reach `localhost`.
+3. Put both into `.env` (`.env.local` without Docker) and restart Spart:
+
+```env
+XENDIT_SECRET_KEY="your-secret-key"
+XENDIT_WEBHOOK_TOKEN="your-webhook-verification-token"
+```
+
+**Link Bayar** on an invoice then makes a link for the amount that is still open. The link is valid for 3 days, and the invoice updates itself when the customer pays.
 
 ---
 
 ## 📱 WhatsApp Integration
 
-BengkelPro uses `wa.me` links (no API required):
+Spart uses `wa.me` links (no API required):
 
 ```
 https://wa.me/<phone>?text=<encoded_message>
@@ -379,13 +409,14 @@ Automatically generates messages for:
 ## 🗃 Database Schema
 
 Key tables:
-- `users` – System users with roles
+- `user` – System users with roles
 - `customers` – Customer data
 - `vehicles` – Vehicle registry (linked to customers)
 - `products` – Sparepart inventory
 - `services` – Service catalog
 - `invoices` – Transaction records
 - `invoice_items` – Line items per invoice
+- `online_payments` – Payment links and what was paid with them
 - `vehicle_estimations` – Issue/problem tracker
 - `reminders` – Service reminder scheduler
 - `stock_movements` – Inventory audit trail
@@ -405,12 +436,11 @@ Key tables:
 # Development
 npm run dev               # Start dev server
 npm run build             # Build for production
-npm run lint              # Lint check
 
 # Database
-npm run db:push           # Push schema to database
+npm run db:push           # Create the tables or bring them up to date
 npm run db:generate       # Generate migration files
-npm run db:migrate        # Run migrations
+npm run db:migrate        # Run migrations (Docker does this on every start)
 npm run db:studio         # Open Drizzle Studio (DB browser)
 npm run db:seed           # Seed demo data
 npm run user:create       # Make an account for an admin or a cashier
@@ -419,7 +449,7 @@ npm run user:create       # Make an account for an admin or a cashier
 docker compose up -d      # Start all services
 docker compose down       # Stop all services
 docker compose logs -f    # View logs
-docker compose exec app sh # Shell into app container
+docker compose run --rm tools npm run user:create # Make an account
 ```
 
 ---

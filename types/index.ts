@@ -32,6 +32,8 @@ export interface Customer {
   invoices?: Invoice[];
 }
 
+export type CustomerChoice = Pick<Customer, "id" | "fullName" | "phoneNumber">;
+
 export interface Vehicle {
   id: string;
   customerId: string;
@@ -80,10 +82,9 @@ export interface InvoiceItem {
   itemName: string;
   quantity: number;
   price: string;
-  costPrice: string;
+  /** Only an admin gets it */
+  costPrice?: string;
   total: string;
-  product?: Product;
-  service?: Service;
 }
 
 export interface Invoice {
@@ -105,6 +106,14 @@ export interface Invoice {
   customer?: Customer;
   vehicle?: Vehicle;
   items?: InvoiceItem[];
+  onlinePayments?: OnlinePayment[];
+}
+
+export interface OnlinePayment {
+  id: string;
+  amount: string;
+  paidAmount: string | null;
+  paidAt: Date | null;
 }
 
 export interface VehicleEstimation {

@@ -6,6 +6,7 @@ import {
 } from "@/actions/invoices";
 import { getOverdueReminders, getUpcomingReminders } from "@/actions/reminders";
 import { getLowStockProducts } from "@/actions/products";
+import { isAdmin, requireAuth } from "@/lib/auth-server";
 import { DashboardStats } from "@/features/dashboard/dashboard-stats";
 import { RevenueChart } from "@/features/dashboard/revenue-chart";
 import { RecentInvoices } from "@/features/dashboard/recent-invoices";
@@ -28,6 +29,7 @@ async function ChartSection() {
 }
 
 async function RecentSection() {
+  const session = await requireAuth();
   const [invoices, overdueReminders, upcomingReminders, lowStock] =
     await Promise.all([
       getRecentInvoices(5),
@@ -45,7 +47,10 @@ async function RecentSection() {
           overdue={overdueReminders as never}
           upcoming={upcomingReminders as never}
         />
-        <LowStockWidget products={lowStock as never} />
+        <LowStockWidget
+          products={lowStock as never}
+          canEdit={isAdmin(session)}
+        />
       </div>
     </div>
   );

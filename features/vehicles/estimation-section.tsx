@@ -298,7 +298,9 @@ export function EstimationSection({
                 <Label>Estimasi Biaya (Rp)</Label>
                 <Input
                   type="number"
-                  {...register("estimatedCost", { valueAsNumber: true })}
+                  {...register("estimatedCost", {
+                    setValueAs: (value) => (value ? Number(value) : null),
+                  })}
                   placeholder="0"
                   min={0}
                 />
