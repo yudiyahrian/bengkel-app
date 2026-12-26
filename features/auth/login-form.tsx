@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Loader2, Eye, EyeOff } from "lucide-react";
 
-export function LoginForm() {
+export function LoginForm({ showDemo }: { showDemo: boolean }) {
   const router = useRouter();
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -104,11 +104,13 @@ export function LoginForm() {
         )}
       </Button>
 
-      <div className="bg-muted/50 rounded-lg p-3 text-xs text-muted-foreground space-y-1">
-        <p className="font-medium">Demo akun:</p>
-        <p>Admin: admin@workshop.com / admin123</p>
-        <p>Kasir: kasir@workshop.com / kasir123</p>
-      </div>
+      {showDemo && (
+        <div className="bg-muted/50 rounded-lg p-3 text-xs text-muted-foreground space-y-1">
+          <p className="font-medium">Demo akun:</p>
+          <p>Admin: admin@workshop.com / admin123</p>
+          <p>Kasir: kasir@workshop.com / kasir123</p>
+        </div>
+      )}
     </form>
   );
 }

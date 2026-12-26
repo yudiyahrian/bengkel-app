@@ -20,6 +20,9 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
+    // Nobody can register through the web. Accounts are made with
+    // `npm run user:create`, see db/create-user.ts
+    disableSignUp: true,
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
@@ -35,7 +38,8 @@ export const auth = betterAuth({
         type: "string",
         required: true,
         defaultValue: "cashier",
-        input: true,
+        // The browser can never choose a role, not at sign-up and not later
+        input: false,
       },
     },
   },

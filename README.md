@@ -70,11 +70,17 @@ DATABASE_USER=root
 DATABASE_PASSWORD=your_mysql_password
 DATABASE_NAME=bengkel_db
 
-BETTER_AUTH_SECRET=your-secret-key-minimum-32-characters-long
+BETTER_AUTH_SECRET=your-own-secret
 BETTER_AUTH_URL=http://localhost:3000
 
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_APP_NAME=BengkelPro
+```
+
+Make your own `BETTER_AUTH_SECRET` with this command. Whoever knows it can log in as an admin, so in production every page shows an error until it has a value of your own:
+
+```bash
+node -p "crypto.randomBytes(32).toString('hex')"
 ```
 
 ### 3. Create Database
@@ -89,23 +95,36 @@ CREATE DATABASE bengkel_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 npm run db:push
 ```
 
-### 5. Seed Demo Data
+### 5. Create Your Admin Account
+
+```bash
+npm run user:create
+```
+
+There is no public sign-up, so nobody can make their own account. Run this command again for every cashier.
+
+### 6. Seed Demo Data (Optional)
 
 ```bash
 npm run db:seed
 ```
 
-### 6. Start Development Server
+### 7. Start Development Server
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+Open [http://localhost:3000](http://localhost:3000) and log in with your account.
 
-**Demo Credentials:**
+### Demo Accounts (Only for a Public Demo)
+
+Set `DEMO_SEED_KEY` in `.env.local` to a secret value of your own, restart the app and open `/api/demo/create?key=YOUR_VALUE` once. This makes two accounts:
+
 - Admin: `admin@workshop.com` / `admin123`
 - Kasir: `kasir@workshop.com` / `kasir123`
+
+The login page then shows these passwords to everybody. Leave `DEMO_SEED_KEY` empty on a real installation, and delete these two users from the `user` table if they are already there.
 
 ---
 
@@ -118,7 +137,7 @@ Open [http://localhost:3000](http://localhost:3000)
 cp .env.example .env.local
 
 # Required: Set these in .env.local
-BETTER_AUTH_SECRET=your-super-secret-key-minimum-32-chars
+BETTER_AUTH_SECRET=your-own-secret
 DATABASE_PASSWORD=strong_password
 MYSQL_ROOT_PASSWORD=strong_root_password
 
@@ -189,7 +208,7 @@ DATABASE_USER=bengkel_user
 DATABASE_PASSWORD=STRONG_PASSWORD_HERE
 DATABASE_NAME=bengkel_db
 MYSQL_ROOT_PASSWORD=STRONG_ROOT_PASSWORD
-BETTER_AUTH_SECRET=RANDOM_64_CHAR_STRING
+BETTER_AUTH_SECRET=your-own-secret
 BETTER_AUTH_URL=https://your-domain.com
 NEXT_PUBLIC_APP_URL=https://your-domain.com
 ```
@@ -298,12 +317,16 @@ bengkelpro/
 │   │   └── index.ts            # Full Drizzle schema
 │   ├── migrations/             # Generated migrations
 │   ├── index.ts                # DB connection
+│   ├── accounts.ts             # Makes an account that can log in
+│   ├── create-user.ts          # The command npm run user:create
+│   ├── env.ts                  # Reads .env.local for the commands
 │   └── seed.ts                 # Demo data seeder
 │
 ├── lib/
 │   ├── auth.ts                 # Better Auth server config
 │   ├── auth-client.ts          # Better Auth client
 │   ├── auth-server.ts          # Server-side auth helpers
+│   ├── demo.ts                 # Switches the demo accounts on or off
 │   └── utils.ts                # Utilities, formatters, WA generator
 │
 ├── schemas/
@@ -390,6 +413,7 @@ npm run db:generate       # Generate migration files
 npm run db:migrate        # Run migrations
 npm run db:studio         # Open Drizzle Studio (DB browser)
 npm run db:seed           # Seed demo data
+npm run user:create       # Make an account for an admin or a cashier
 
 # Docker
 docker compose up -d      # Start all services

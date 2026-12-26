@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./env";
 import { db } from "./index";
 import {
   user,
@@ -462,9 +462,7 @@ async function seed() {
   ]);
 
   console.log("\n✅ Seed completed successfully!");
-  console.log("\n🔑 Demo credentials:");
-  console.log("   Admin:  admin@workshop.com / admin123");
-  console.log("   Kasir:  kasir@workshop.com / kasir123");
+  console.log("\n🔑 No account yet? Run: npm run user:create");
   process.exit(0);
 }
 

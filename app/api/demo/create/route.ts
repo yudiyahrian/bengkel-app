@@ -1,13 +1,29 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import { db } from "@/db";
+import { createAccount, type NewAccount } from "@/db/accounts";
 import { user } from "@/db/schema";
+import { demoKey } from "@/lib/demo";
 import { inArray } from "drizzle-orm";
+
+const DEMO_ACCOUNTS: NewAccount[] = [
+  {
+    name: "Admin Spart",
+    email: "admin@workshop.com",
+    password: "admin123",
+    role: "admin",
+  },
+  {
+    name: "Kasir Utama",
+    email: "kasir@workshop.com",
+    password: "kasir123",
+    role: "cashier",
+  },
+];
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
-  if (searchParams.get("key") !== process.env.DEMO_SEED_KEY) {
+  if (demoKey === null || searchParams.get("key") !== demoKey) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -16,30 +32,17 @@ export async function GET(request: Request) {
         email: user.email,
       })
       .from(user)
-      .where(inArray(user.email, ["admin@workshop.com", "kasir@workshop.com"]));
+      .where(
+        inArray(
+          user.email,
+          DEMO_ACCOUNTS.map((a) => a.email),
+        ),
+      );
 
     const existingEmails = new Set(existingUsers.map((u) => u.email));
 
-    if (!existingEmails.has("admin@workshop.com")) {
-      await auth.api.signUpEmail({
-        body: {
-          name: "Admin Spart",
-          email: "admin@workshop.com",
-          password: "admin123",
-          role: "admin",
-        },
-      });
-    }
-
-    if (!existingEmails.has("kasir@workshop.com")) {
-      await auth.api.signUpEmail({
-        body: {
-          name: "Kasir Utama",
-          email: "kasir@workshop.com",
-          password: "kasir123",
-          role: "cashier",
-        },
-      });
+    for (const demo of DEMO_ACCOUNTS) {
+      if (!existingEmails.has(demo.email)) await createAccount(demo);
     }
 
     return NextResponse.json({

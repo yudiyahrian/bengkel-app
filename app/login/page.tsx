@@ -1,5 +1,6 @@
 import { LoginForm } from "@/features/auth/login-form";
 import { getServerSession } from "@/lib/auth-server";
+import { demoKey } from "@/lib/demo";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -42,7 +43,7 @@ export default async function LoginPage() {
               Masuk ke akun Anda untuk melanjutkan
             </p>
           </div>
-          <LoginForm />
+          <LoginForm showDemo={demoKey !== null} />
         </div>
 
         <p className="text-center text-xs text-muted-foreground mt-6">
